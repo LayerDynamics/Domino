@@ -1,0 +1,11 @@
+from,to,wire
+Split.RET_H,J801.1,FH 0.75mm2 blue
+FH.out,J801.2,FH 0.75mm2 orange
+J802.1,S52.common,FH 0.75mm2 blue
+J802.2,S51.common,FH 0.75mm2 orange
+S51.a,J206.2,FH 0.75mm2 orange
+S52.a,J206.1,FH 0.75mm2 blue
+S51.b,J51.2,FH 0.75mm2 orange
+S52.b,J51.1,FH 0.75mm2 blue
+J52.1,LCD.5V,kit 110mm continuity required
+J52.3,LCD.GND,kit 110mm continuity required

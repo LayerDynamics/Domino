@@ -1,0 +1,11 @@
+from,to,function
+FT.out,J501.1,12 V positive
+Split.RET_T,J501.2,12 V return
+J502.1,J414.1,protected regulator input
+J502.2,J414.2,regulator input return
+J415.1,J503.1,5 V regulated
+J415.2,J503.2,5 V return
+J504.1,J411.1,drive fused positive
+J504.2,J411.2,drive return
+J505.1,J13.1,amplifier fused positive
+J505.2,J13.2,amplifier return

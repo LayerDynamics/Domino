@@ -1,0 +1,57 @@
+"""Independent terminal geometry readback for P4 regulator wiring."""
+import FreeCAD as A,Part,os
+target = (os.getenv('P4_MODEL', 'mechanical/domino-p4-amplifier.FCStd')
+          if os.getenv('P4_INSTALLED') == '1' else 'mechanical/domino-p4-regulator-loom.FCStd')
+d=A.openDocument(os.path.abspath(target))
+holes=[e.Curve.Center for e in d.D24V90F5.Shape.Edges if isinstance(e.Curve,Part.Circle) and abs(e.Curve.Radius-1.0922)<.001 and abs(e.Curve.Center.z-17.5748)<.001]
+slots=[loop.optimalBoundingBox(False).Center for face in d.PowerBoard.Shape.Faces if len(face.Wires)>1 for loop in face.Wires if abs(loop.optimalBoundingBox(False).XMin+46.4)<.001 and abs(loop.optimalBoundingBox(False).YLength-3.6)<.001]
+print('holes',len(holes),'slots',len(slots),flush=True)
+import csv,xml.etree.ElementTree as ET
+reports=os.environ.get('DOMINO_CHECK_DIR')
+if reports:
+    with open(os.path.join(reports,'Power-pos.csv')) as f:
+        positions={r['Ref']:r for r in csv.DictReader(f)}
+    with open('electronics/DominoP4/Power/harness.csv') as f:
+        connections={}
+        for r in csv.DictReader(f):
+            a,b=r['from'],r['to']
+            connections[a]=b
+            connections[b]=a
+    nets={p.get('ref')+'.'+p.get('pin'):net.get('name') for net in ET.parse(os.path.join(reports,'assembly.xml')).findall('./nets/net') for p in net.findall('node')}
+    measured={}
+    def aligns(mapping):
+        for key,(start,end) in measured.items():
+            ref,pin=key.split('.')
+            row=positions[ref]
+            if float(row['Rot']) or row['Side']!='top' or row['Package']!='TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal':return False
+            mouth=A.Vector(-75-(float(row['PosY'])+100-4.6),1+float(row['PosX'])-100+5*(int(pin)-1),65.795)
+            if (mouth-start).Length>.001:return False
+            pad,contact=mapping[key].split('.')
+            hole=A.Vector({'J414':33.54,'J415':69.1}[pad],{'1':-56.29999,'2':-51.3}[contact],17.5748)
+            if (hole-end).Length>.001:return False
+            if nets[key]!='/Power distribution/'+{'J502.1':'PROTECTED_IN','J502.2':'INPUT_RTN','J503.1':'REG_5V','J503.2':'OUTPUT_RTN'}[key]:return False
+            if nets[mapping[key]]!='/Drive and supply/'+{'J414.1':'FUSED_VIN','J415.1':'BUCK_OUT'}.get(mapping[key],'DC_COMMON'):return False
+        return True
+for name,y,side,polarity in [('VinLead',19,-1,-1),('VinReturn',24,-1,1),('VoutLead',33,1,-1),('VoutReturn',38,1,1)]:
+    o=d.getObject(name)
+    ends=[f.CenterOfMass for f in o.Shape.Faces if f.Surface.__class__.__name__=='Plane']
+    assert len(ends)==2
+    start,end=sorted(ends,key=lambda e:e.x)
+    assert abs(start.y-y)<.001 and min((s-start).Length for s in slots)<.001
+    assert min((h-end).Length for h in holes)<.001
+    assert abs(end.y+53.8)<2.51 and (end.y+53.8)*polarity>0 and (end.x-51.32)*side>0
+    if reports:
+        measured[('J502' if side<0 else 'J503')+('.1' if polarity<0 else '.2')]=(start,end)
+    print(o.Label,start,end,o.RouteLength,flush=True)
+if reports:
+    from itertools import combinations
+    assert len(measured)==4 and aligns(connections)
+    rejected=0
+    for a,b in combinations(measured,2):
+        trial=connections.copy()
+        trial[a],trial[b]=trial[b],trial[a]
+        assert not aligns(trial)
+        rejected+=1
+    print('regulator_swaps_rejected='+str(rejected),flush=True)
+A.closeDocument(d.Name)
+print('PASS regulator connector readback',flush=True)

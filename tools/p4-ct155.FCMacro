@@ -1,0 +1,66 @@
+"""Validate a populated J207 export against the saved model. No motion sweep.
+
+Set P4_CT_SOURCE, P4_CT_STEP and P4_CT_VERIFY=1 for read-only comparison.
+With P4_CT_VERIFY unset, P4_CT_OUT creates a new private assembly from the
+installed revision using a fresh populated CT155 export.
+"""
+from pathlib import Path
+import os,runpy,traceback
+import FreeCAD as App
+import Part
+
+
+def main():
+    source=Path(os.environ['P4_CT_SOURCE']).resolve()
+    board=Part.read(os.environ['P4_CT_STEP'])
+    board.rotate(App.Vector(),App.Vector(1,0,0),180)
+    board.translate(App.Vector(5.66944,-33.4573,197.925))
+    d=App.openDocument(str(source))
+    if os.environ.get('P4_CT_VERIFY')!='1':
+        out=Path(os.environ['P4_CT_OUT']).resolve()
+        if out.exists() or not out.is_relative_to(Path(os.environ.get("DOMINO_HOME", Path.home() / ".domino")).expanduser().resolve()):
+            raise ValueError('private new output required')
+        d.CurrentBoard.Shape=board
+        d.recompute()
+        d.saveAs(str(out))
+        App.closeDocument(d.Name)
+        d=App.openDocument(str(out))
+    parts=runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](d)
+    actual=parts['CurrentBoard']
+    if len(actual.Solids)!=len(board.Solids) or any(
+        abs(a.Volume-b.Volume)>1e-4 or abs(a.Area-b.Area)>1e-4 or
+        (a.CenterOfMass-b.CenterOfMass).Length>1e-5 for a,b in zip(actual.Solids,board.Solids)):
+        raise ValueError('CT155 installed shape mismatch')
+    def contact(a,b,seat):
+        gap=parts[a].distToShape(parts[b])[0]
+        if (gap<1e-6)!=seat:
+            raise ValueError((a,b,'gap mm',gap))
+    runpy.run_path(str(Path(__file__).with_name('p4-j207-fit.py')))['verify'](parts,contact)
+    checked=0
+    for name,shape in parts.items():
+        if not name.startswith('Current'):
+            continue
+        if d.HeadAudioWiring not in d.getObject(name).InList or not shape.isValid():
+            raise ValueError('Detached or invalid sensor geometry: '+name)
+        for other,obj in parts.items():
+            if other.startswith('Current') and other<name:
+                continue
+            if not shape.BoundBox.intersect(obj.BoundBox):
+                continue
+            for i,a in enumerate(shape.Solids):
+                for j,b in enumerate(obj.Solids):
+                    if name==other and i>=j or not a.BoundBox.intersect(b.BoundBox):
+                        continue
+                    checked+=1
+                    overlap=sum(abs(s.Volume) for s in a.common(b).Solids)
+                    if overlap>1e-6:
+                        raise ValueError((name,other,'intersection mm³',overlap))
+    App.closeDocument(d.Name)
+    print('PASS CT155 neutral integration only',checked,'candidate solid pairs',flush=True)
+
+
+try:
+    main()
+except Exception:
+    traceback.print_exc()
+    os._exit(1)

@@ -1,0 +1,200 @@
+Domino BP03 RC03 P4 | historical direct-drive regression | rail sensitivity only | units V A ohm s
+* Engineering hypotheses in README.md. No vendor switch-mode or fuse model.
+.param sheet=246u eta=0.85
+* External adapter, F501, average input power and idealized regulated output
+Vadapter adapter 0 12
+Rlead adapter J501 50m
+RF501 J501 J502 20m
+Binput J502 0 I={max(0,-i(Vbuck))*max(0,v(regulator))/(eta*max(v(J502),1))}
+* Upper dropout envelope. Smooth 5.0-5.5 V input cutoff is a hypothesis.
+Bconversion converted 0 V={min(5,max(0,v(J502)-1.5))*min(1,max(0,2*(v(J502)-5)))}
+Vbuck regulator converted 0
+Rout regulator J503 8m
+* Head F503 J505 -> J13 -> J205. Lumped loop resistance.
+RF503 J503 J505 25m
+Rneck J505 audio 60m
+Bamp audio 0 I={v(ampcommand)*min(1,max(0,v(audio)/2))}
+Vamp ampcommand 0 PULSE(0.05 1.5 4m 50u 50u 8m 30m)
+* Torso F502 J504 -> CUT -> RC J9 -> K1 -> RC J10 -> J101
+RF502 J503 J504 10m
+Rloom J504 cut 20m
+* CutLoop J601/602. F601 is only in the station control path.
+RF601 cut fused 150m
+Vstop stopnc 0 PWL(0 5 13m 5 13.01m 0 25m 0 25.01m 5)
+Vbutton button 0 PWL(0 0 1m 0 1.01m 5 3m 5 3.01m 0)
+Vstuck stuck 0 0
+Breset resetno 0 V={max(v(button),v(stuck))}
+Bnc resetnc 0 V={5-v(resetno)}
+S604 fused permit stopnc 0 loop
+S605 permit ready resetnc 0 loop
+S603a permit ready ready_delay 0 picked
+S603b permit armed ready_delay 0 picked
+S606 armed runcoil resetno 0 loop
+S602a permit runcoil run_delay 0 picked
+R603 ready 0 237
+R602 runcoil 0 237
+R601 runcoil 0 63
+Rpermit permit 0 1e9
+Rarmed armed 0 1e9
+* Contact state filters approximate a delay only. No mechanical timing claims.
+Rready ready ready_delay 1meg
+Cready ready_delay 0 250p
+Rrun runcoil run_delay 1meg
+Crun run_delay 0 250p
+.model picked sw(ron=0.1 roff=1e10 vt=2.5 vh=1.5)
+* CutLoop K601 = G2RL-1-E-DC5 (~8 mOhm) + D604 = SS34 flyback clamp
+Scut cut J9 run_delay 0 powercontact
+.model powercontact sw(ron=8m roff=1e10 vt=2.5 vh=1.25)
+D604 0 J9 schottky
+.model schottky d(is=1e-6 n=1.05 rs=0.05)
+* RC03 K1 = G2RL-1-E-DC5 (~8 mOhm, 63 ohm coil) driven by Q1 (AO3400A) + D2/D1 SS34 clamps
+Rcoil J9 drain 63
+D2 drain J9 schottky
+Sq1 drain 0 gate 0 driver
+.model driver sw(ron=50m roff=1e10 vt=1.5 vh=0.1)
+Rcarrier J9 contact {7.89*sheet}
+Srelay contact J10 J9 drain K1
+.model K1 sw(ron=8m roff=1e10 vt=2.5 vh=1.25)
+D1 0 J10 schottky
+R9 J10 sense 4.7k
+R10 sense 0 10k
+Rpair J10 lead 6m
+Rreturn torso_rtn 0 6m
+* Secondary J105.1 lead depopulated. 1 Tohm for numerical isolation.
+Rlegacy torso_rtn legacy 1e12
+Vlegacy legacy 0 0
+* Exploratory TTL low-drive fault. Clamp is hypothetical, not a vendor model.
+R8 J10 ttl 4.7k
+Dclamp torso_rtn ttl clamp
+.model clamp d(is=1e-12 n=1.5 rs=2)
+R5 ttl txpin 330
+Stx txpin txmon tx_enable 0 driver
+Vtxmon txmon 0 0
+Vdir dir 0 0
+Btx tx_enable 0 V={min(v(dir),min(v(sense),v(vc)))}
+Bterminal local5 0 V={v(servo,torso_rtn)}
+Lpair lead servo 500n
+Resr servo cap 60m
+C101 cap torso_rtn 470u
+C102 servo torso_rtn 10u
+C103 servo torso_rtn 100n
+* Voltage-dependent foldback for unpowered loads
+Vaxis demand 0 PULSE(0.05 1.47 5m 100u 100u 5m 30m)
+Bfront servo torso_rtn I={v(demand)*min(1,max(0,v(servo,torso_rtn)/2))}
+Brear servo torso_rtn I={v(demand)*min(1,max(0,v(servo,torso_rtn)/2))}
+Byaw servo torso_rtn I={v(demand)*min(1,max(0,v(servo,torso_rtn)/2))}
+* BP03 separately supplied, terminal path lengths from geometry.py
+Vlogic source 0 5
+Rsupply source J6 50m
+C1 J6 0 10u
+Rbus J6 tap {8.05/3.2*sheet}
+Rctrl tap f1 {15.118/3.2*sheet}
+RF1 f1 ctrl 50m
+C2 ctrl 0 10u
+Ictrl ctrl 0 0.25
+Rsys tap f2 {12.435/3.2*sheet}
+RF2 f2 sys 50m
+C3 sys 0 10u
+Isys sys 0 PULSE(0.25 1 4m 100u 100u 8m 30m)
+* Control Module USB supply. IDC20 via Socket to BP J1 and RC J1. J7 is a test load.
+Vusb pico 0 5
+Bvctrl pico33 0 V={min(3.3,max(0,v(pico)-0.4))}
+Rsocket pico33 vc 0.1
+Crc vc 0 400n
+Venable enable 0 3.3
+R3 fault_n 0 10k
+Sloop vc fault_n run_delay 0 picked
+.model loop sw(ron=0.1 roff=1e10 vt=1.5 vh=0.1)
+
+Barm gate 0 V={min(v(vc),min(v(enable),v(fault_n)))}
+.tran 2u 60m
+.control
+set noaskquit
+foreach contact_r 0.005 0.02 0.1
+ altermod K1 ron=$contact_r
+ echo K1_Ron=$contact_r
+ run
+ meas tran vservo min v(local5) from=5m to=10m
+ meas tran vaudio min v(audio) from=4m to=12m
+ meas tran j7_load min v(ctrl) from=4m to=12m
+ meas tran vsys min v(sys) from=4m to=12m
+ meas tran vin min v(J502) from=4m to=12m
+ meas tran sense_loaded find v(sense) at=8m
+ let adapteramps = -i(Vadapter)
+ meas tran input_peak max adapteramps from=4m to=12m
+ meas tran reset_released find v(runcoil) at=8m
+ meas tran after_stop_release find v(runcoil) at=59m
+ meas tran startup_peak max adapteramps from=0 to=4m
+ meas tran released find v(local5) at=59m
+end
+echo data low with intact return
+alter Vdir=3.3
+run
+let referenced=v(ttl)-v(torso_rtn)
+meas tran intact_low find referenced at=8m
+alter Vdir=0
+echo open motor return with incorrect parallel reference installed
+alter Rreturn=1e12
+alter Rlegacy=0.120
+run
+meas tran miswire_amps find i(Vlegacy) at=8m
+echo open motor return with signal reference absent
+alter Rlegacy=1e12
+run
+meas tran residual_amps find i(Vlegacy) at=8m
+meas tran open_return_v find v(local5) at=8m
+echo open motor return under active low data and hypothetical clamp
+alter Vdir=3.3
+run
+meas tran data_fault_amps find i(Vtxmon) at=8m
+alter R5=100
+run
+meas tran previous_fault_amps find i(Vtxmon) at=8m
+alter R5=330
+alter Vdir=0
+alter Rreturn=0.006
+echo adapter removed
+alter Vadapter=0
+run
+meas tran dead_input min v(J502) from=0 to=60m
+meas tran dead_servo max v(local5) from=0 to=60m
+meas tran dead_audio max v(audio) from=0 to=60m
+meas tran dead_buck max v(J503) from=0 to=60m
+if abs(dead_buck) > 1e-6
+ echo FAIL: unpowered regulator
+ quit 1
+end
+if abs(dead_servo) > 1e-6
+ echo FAIL: unpowered servo
+ quit 1
+end
+if abs(dead_audio) > 1e-6
+ echo FAIL: unpowered audio
+ quit 1
+end
+alter Vadapter=12
+echo reset held during startup
+alter Vstuck=5
+run
+meas tran stuck_reset max v(runcoil) from=0 to=60m
+alter Vstuck=0
+echo open relay
+alter Venable=0
+run
+meas tran inhibited max v(local5) from=0 to=60m
+meas tran independent_audio find v(audio) at=8m
+* A target budget, not a fitted assembly
+echo low resistance design target
+alter Venable=3.3
+altermod K1 ron=0.005
+alter Rout=0.003
+alter RF502=0.004
+alter Rloom=0.004
+altermod powercontact ron=0.003
+alter Rpair=0.002
+alter Rreturn=0.002
+run
+meas tran target_servo min v(local5) from=5m to=10m
+meas tran target_audio min v(audio) from=4m to=12m
+.endc
+.end

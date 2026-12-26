@@ -1,0 +1,258 @@
+# Domino P4. FreeCAD millimetres, front is negative Y.
+import FreeCAD as A, Part, os, math
+V=A.Vector
+X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
+W,H=[os.environ[k] for k in ('W','H')]
+doc=None
+groups={}
+items=[]
+def box(x,y,z,w,d,h,r=0):
+    a=Part.makeBox(w,d,h,V(x-w/2,y-d/2,z))
+    return a.makeFillet(r,a.Edges) if r else a
+def cyl(x,y,z,r,l,axis=Z):
+    return Part.makeCylinder(r,l,V(x,y,z),axis)
+def place(a,x,y,z,*rots):
+    a=a.copy()
+    for axis,deg in rots:a.rotate(V(),axis,deg)
+    a.translate(V(x,y,z))
+    return a
+cache={}
+def vendor(name):
+    if name not in cache:
+        if os.path.exists(W+'/'+name+'.brp'):
+            cache[name]=Part.read(W+'/'+name+'.brp')
+            return cache[name]
+        cache[name]=Part.read(os.path.join(W if name.endswith('.STEP') or name in ['b.step','1119.step','610.step'] else H,name))
+        cache[name].exportBrep(W+'/'+name+'.brp')
+    return cache[name]
+def put(group,name,a,color='sand',made=True):
+    if group not in groups:groups[group]=doc.addObject('App::DocumentObjectGroup',group)
+    if made:assert len(a.Solids)==1 and a.isValid(),(name,len(a.Solids))
+    o=doc.addObject('Part::Feature',name)
+    o.Shape=a
+    o.addProperty('App::PropertyString','Finish').Finish=color
+    o.Label=name+' - '+o.Name
+    groups[group].addObject(o)
+    items.append(o)
+    return a
+def joint(group,name,x,y,z,axis):
+    r={ 'X':(Z,-90),'Y':(Y,0),'Z':(X,90)}[axis]
+    return put(group,name,place(vendor('b.step'),x,y,z,r),'metal',False)
+def pair(s):return 'L' if s<0 else 'R'
+def capsule(x,y,z,u,v,w,r):
+    dist=math.hypot(u-y,v-z)
+    a=box(0,dist/2,-r,w,dist,2*r)
+    for t in [0,dist]:a=a.fuse(cyl(-w/2,t,0,r,w,X))
+    return place(a,x,y,z,(X,math.degrees(math.atan2(v-z,u-y))))
+def elbow(s,y,z):
+    a,b=y+24*s,z-26
+    d=math.hypot(a,b)
+    if not 26<d<94:raise ValueError('unreachable')
+    t=(34**2-60**2+d*d)/(2*d*d)
+    h=math.sqrt((34/d)**2-t*t)
+    return -24*s+t*a-s*h*b,26+t*b+s*h*a
+# All axial dimensions in this section are in the global X direction.
+# Screw threads use nominal envelopes, with thread calls on the parts.
+def shaft(label,x1,x2,y,z):
+    stock=place(vendor('2100-0006-0150.STEP'),x1,y,z,(Z,-90))
+    a=stock.common(box((x1+x2)/2,y,z-4,x2-x1,9,8))
+    for x,s in [(x1,-1),(x2,1)]:
+        a=a.cut(cyl(x-7*s,y,z,1.5,8,X*s))
+        washer=cyl(x,y,z,4,.6,X*s).cut(cyl(x-s,y,z,1.6,2,X*s))
+        put('Washers',label+'Stop',washer,'metal')
+        cap=cyl(x-5.4*s,y,z,1.49,6,X*s).fuse(cyl(x+.6*s,y,z,2.85,1.65,X*s))
+        put('AxialStops',label+'M3x6',cap,'metal')
+    put('Pins',label,a,'metal')
+def sleeve(label,x,y,z,n):
+    put('Spacers',label,place(vendor('1521-0008-00%d0.STEP'%n),x,y,z,(Z,-90)),'metal')
+def seat(a,label,x,y,z,s,direction):
+    # Face-mounted keeper. Two M2 x 6 flat heads sit flush in the exterior face.
+    axis=X*s
+    def bore(start,r,l):return cyl(x+s*start,y,z,r,l,axis)
+    a=a.cut(bore(-5,6.9,10)).cut(bore(-2,8.08,7)).cut(bore(2,15,4))
+    ring=bore(2,9.8,1.9).cut(bore(1,6.9,4))
+    for j in [-1,1]:
+        theta=direction+j*.43
+        t=y+10.8*math.cos(theta); h=z+10.8*math.sin(theta)
+        def at(start,r,l):return cyl(x+s*start,t,h,r,l,axis)
+        a=a.fuse(at(-3.5,2.65,5.5)).cut(at(-4,.85,7))
+        ring=ring.fuse(at(2,2.65,1.9)).cut(at(1,1.12,4))
+        cone=Part.makeCone(1,2,1,V(x+s*2.9,t,h),axis)
+        ring=ring.cut(cone)
+        put('Bolts',label+'KeeperM2',at(-2.1,.83,5).fuse(cone),'metal')
+    put('Retainers',label+'Keeper',ring.removeSplitter(),'orange')
+    return a.removeSplitter()
+setting=int(os.getenv('P4_PRELOAD','50'))
+if setting not in [50,60]:raise ValueError('invalid setting')
+def assist(s,tag,base,angle,pier):
+    # Positive rotation about outward local X winds both right-hand springs.
+    q=angle if s==1 else 180-angle
+    delta=round(q-119)+setting
+    raw=Part.read('mechanical/stock/TO-5124RCS/%d.stp'%delta)
+    assert len(raw.Solids)==1 and 235<raw.Volume<270
+    # Trim tangent legs to a fixed radial envelope on each side of the coil.
+    tool=box(2.5,0,11.5,5,20,55).fuse(place(box(-2.5,0,-72,5,20,55),0,0,0,(X,-45-delta)))
+    coil=raw.cut(tool)
+    phi=q-94
+    coil=place(coil,16*s,base,26,(X,phi),(Z,0 if s==1 else 180))
+    put('Counterbalance',tag+'Spring',coil,'orange')
+    obj=items[-1]
+    obj.addProperty('App::PropertyString','Catalog').Catalog='Century TO-5124RCS'
+    obj.addProperty('App::PropertyInteger','DeflectionDeg').DeflectionDeg=delta
+    obj.addProperty('App::PropertyInteger','PreloadDeg').PreloadDeg=setting
+    def stop(t,length):
+        t=math.radians(t)
+        return base+s*(7.59*math.cos(t)-length*math.sin(t)),26+7.59*math.sin(t)+length*math.cos(t)
+    for index,L in [(50,-10),(60,-14.8)]:
+        cy,cz=stop(119-94-45-index,L)
+        pier=pier.cut(cyl(4*s,cy,cz,1.5,9,X*s))
+        if setting==index:
+            put('Counterbalance',tag+'IndexPin',cyl(4.5*s,cy,cz,1.5,10,X*s),'metal')
+    cy,cz=stop(phi,8.5)
+    put('Counterbalance',tag+'DrivePin',cyl(17.5*s,cy,cz,1.5,10,X*s),'metal')
+    return pier,(cy,cz)
+def make(name,y,z,yaw):
+    global items,groups,doc
+    doc=A.newDocument('DominoP4')
+    items,groups=[],{}
+    pan=box(0,0,6,160,125,4)
+    for s,tag in [(1,'Front'),(-1,'Rear')]:
+        base=-24*s
+        u,v=elbow(s,y,z)
+        print('CHECK',name,tag,u,v,flush=True)
+        def along(x,t,h,r,l):return cyl(x*s,t,h,r,l,X*s)
+        m=place(vendor('330.stp'),34*s,base,26,(Y,-90*s),(X,-90))
+        bits=m.Solids
+        hub=next(o for o in bits if abs(o.BoundBox.XLength-5.6)<.01 and o.BoundBox.YLength>15)
+        angle=math.degrees(math.atan2(v-26,u-base))
+        hub.rotate(V(0,base,26),X,angle)
+        put('Motors','Drive'+tag,Part.makeCompound(bits),'black',False)
+        mount=box(45*s,base,10,14,27,6.5)
+        cap=box(42*s,base,50.5,27,27,3.5)
+        for edge in (29.5,54.5):
+            cap=cap.fuse(box(edge*s,base,38,2,18,13))
+        for j in [-1,1]:
+            t=base+j*11.9
+            mount=mount.fuse(box(45*s,t,16,14,3.2,34.5))
+            mount=mount.cut(cyl(45*s,t,43,.85,10))
+            cap=cap.cut(cyl(45*s,t,50,1.1,6))
+            mount=mount.cut(cyl(45*s,t,9,1.3,7))
+            pan=pan.cut(cyl(45*s,t,5,1.7,6))
+            put('Bolts','CapBolt',cyl(45*s,t,45,.8,9).fuse(cyl(45*s,t,54,1.65,1.6)),'metal')
+            put('Bolts','FootBolt',cyl(45*s,t,4,2.7,2).fuse(cyl(45*s,t,6,1.25,8)),'metal')
+        put('Ground',tag+'Mount',mount,'clay')
+        put('Ground',tag+'Cap',cap,'orange')
+        pier=box(8*s,base,10,7,19,16).fuse(along(4.5,base,26,9.5,7))
+        pier=pier.cut(along(4,base,26,3,9))
+        pier=pier.fuse(box(8*s,base-11*s,10,7,22,10))
+        for t in [base-18.5*s,base+6*s]:
+            pier=pier.cut(cyl(8*s,t,9,1.3,10))
+            pan=pan.cut(cyl(8*s,t,5,1.7,7))
+            put('Bolts','PostBolt',cyl(8*s,t,4,2.7,2).fuse(cyl(8*s,t,6,1.25,10)),'metal')
+        pier,anchor=assist(s,tag,base,angle,pier)
+        put('Ground',tag+'Post',pier,'clay')
+        put('Counterbalance',tag+'Guide',along(12.55,base,26,3.75,7.8).cut(along(12,base,26,3.14,9)),'sand')
+        stub=along(4.5,base,26,3,21).fuse(along(11.5,base,26,4.5,1))
+        stub=stub.cut(along(4,base,26,1.5,7))
+        put('Pins',tag+'Stub',stub,'metal')
+        put('Bolts',tag+'StubLock',along(2.85,base,26,2.85,1.65).fuse(along(4.5,base,26,1.49,6)),'metal')
+        crank=capsule(s*24,base,26,u,v,7,10.5).cut(along(19,base,26,3.1,10))
+        crank=seat(crank.fuse(along(27,u,v,10.5,1)),tag+"Crank",24*s,u,v,s,math.radians(angle)+math.pi)
+        crank=crank.cut(along(20,*anchor,1.5,9))
+        for j in range(4):
+            t=math.radians(angle+90*j)
+            cy,cz=base+6*math.cos(t),26+6*math.sin(t)
+            crank=crank.cut(along(19,cy,cz,1.15,10)).cut(along(19,cy,cz,2.15,5.5))
+            put('Bolts','HornBolt',along(22.9,cy,cz,1.95,1.6).fuse(along(24.5,cy,cz,1,3)).fuse(along(27.5,cy,cz,.79,2.9)).fuse(Part.makeCone(.79,.1,.1,V(30.4*s,cy,cz),X*s)),'metal')
+        put('FiveBar',tag+'Crank',crank,'orange')
+        # Raised web clears the straight outer tang and pin when folded.
+        my=(y+u)/2+s*(v-z)*8/60
+        mz=(z+v)/2-s*(u-y)*8/60
+        rod=capsule(s*16,y,z,my,mz,7,5.25).fuse(capsule(s*16,my,mz,u,v,7,5.25)).removeSplitter()
+        for i,(cy,cz) in enumerate([(y,z),(u,v)]):
+            rod=seat(rod.fuse(along(12,cy,cz,10,7.5)),tag+"Rod"+str(i),16*s,cy,cz,-s,math.atan2(mz-cz,my-cy))
+            joint('Bearings',tag+'Bearing'+str(i),16*s-2,cy,cz,'X')
+        put('FiveBar',tag+'Rod',rod,'graphite')
+        joint('Bearings',tag+'Outer',24*s-2,u,v,'X')
+        sleeve(tag+'Inner',20*s,u,v,4)
+        sleeve(tag+'Wrist',11*s,y,z,6)
+        if s<0:
+            sleeve('BellSpacer',-11,u,v,6)
+            put('Washers','BellShim',cyl(-8,u,v,4,.5,X).cut(cyl(-9,u,v,3.05,2,X)),'metal')
+            shaft('RearElbow',-26,-4.5,u,v)
+        else:shaft('FrontElbow',14,26,u,v)
+    shaft('CarrierPin',-18,18,y,z)
+    # Two parallelograms transmit the fixed vertical reference to the head.
+    e,f=elbow(-1,y,z)
+    def tie(label,x,p,q,t,h,r):
+        a=capsule(x,p,q,t,h,3,4.6 if label=="Bell" else 3.3)
+        if label=='Follower':
+            a=a.fuse(cyl(x-1.5,p,q,4.6,3,X))
+        elif label=='Reference':
+            a=a.fuse(cyl(x-1.5,t,h,4.6,3,X)).fuse(cyl(x-1.5,p,q,4,3,X))
+        for yy,zz,rr in [(p,q,r),(t,h,1.55 if label=='Follower' else 2.55)]:
+            a=a.cut(cyl(x-2,yy,zz,rr,5,X))
+        put('Leveling',label,a,'metal')
+    tie('Bell',-6,e,f,e,f-12,3)
+    tie('Reference',-1.25,24,14,e,f-12,2.05)
+    tie('Follower',2,e,f-12,y,z-12,2.55)
+    # Rivet heads are shown after setting, nominal grip includes axial float.
+    def pivot(name,left,right,t,h):
+        rad={"TransferPin":2.5,"Datum":2,"CarrierDatum":1.5}[name]
+        stem=cyl(left,t,h,rad,right-left,X)
+        for start in [left-.8,right]:stem=stem.fuse(cyl(start,t,h,rad+.95,.8,X))
+        put('Leveling',name,stem,'metal')
+    def bush(name,start,t,h):
+        put('Leveling',name,cyl(start,t,h,3.3,1.65,X).cut(cyl(start-.1,t,h,2.56 if name=="TransferSleeve" else 2.06,2,X)),'metal')
+    pivot('Datum',-11.55,.35,24,14)
+    bush('PostSleeve',-4.45,24,14)
+    doc.RearPost.Shape=doc.RearPost.Shape.cut(cyl(-12,24,14,2,12,X))
+    pivot('TransferPin',-7.6,3.6,e,f-12)
+    bush('TransferSleeve',-4.45,e,f-12)
+    pivot('CarrierDatum',-8.05,8.05,y,z-12)
+    carrier=box(0,y,z-15,16,12,26).cut(cyl(-8,y,z,3,16,X)).cut(cyl(-8,y,z-12,1.5,16,X))
+    carrier=carrier.cut(box(2,y,z-16,3.6,14,11))
+    carrier=carrier.fuse(box(0,y-7,z+10,28,36,2.5))
+    for s in [-1,1]:
+        carrier=carrier.fuse(box(12*s,y-7,z+12,4,36,24))
+    bridge=box(0,y-16,z+38.5,28,9,2)
+    for s in [-1,1]:
+        bridge=bridge.fuse(box(12*s,y-16,z+36,4,9,3))
+        bridge=bridge.cut(cyl(12*s,y-16,z+35,1.1,7)).cut(cyl(12*s,y-16,z+39,1.9,3))
+        carrier=carrier.cut(cyl(12*s,y-16,z+30,1,7))
+        put('Bolts','BridgeM2x8',cyl(12*s,y-16,z+31,.98,8).fuse(cyl(12*s,y-16,z+39,1.75,1.4)),'metal')
+    put('Crown','MotorClamp',bridge,'orange')
+    put('Crown','LevelCarrier',carrier,'clay')
+    m=place(vendor('330.stp'),0,y,z+35)
+    bits=m.Solids
+    hub=next(o for o in bits if abs(o.BoundBox.ZLength-5.6)<.01 and o.BoundBox.YLength>15)
+    hub.rotate(V(0,y,z),Z,yaw)
+    put('Motors','Yaw',Part.makeCompound(bits),'black',False)
+    flange=cyl(0,0,41.5,23,3)
+    for x,t in [(6,0),(-6,0),(0,6),(0,-6)]:
+        flange=flange.cut(cyl(x,t,40,1.15,6))
+        screw=cyl(x,t,38.6,.79,2.9).fuse(Part.makeCone(.1,.79,.1,V(x,t,38.5))).fuse(cyl(x,t,41.5,1,3)).fuse(cyl(x,t,44.5,1.95,1.6))
+        put('Bolts','YawM2x6',place(screw,0,y,z,(Z,yaw)),'metal')
+    for x in [-15,15]:
+        for t in [-10,10]:
+            flange=flange.cut(cyl(x,t,40,1.5,6))
+            put("Bolts","HeadM3x5",place(cyl(x,t,42,1.49,5).fuse(cyl(x,t,47,2.85,1.65)),0,y,z,(Z,yaw)),"metal")
+    put('Crown','Plate',place(flange,0,y,z,(Z,yaw)),'graphite')
+    put('Ground','Pan',pan,'clay')
+    doc.recompute()
+    err=[]
+    for i,o in enumerate(items):
+        for b in items[:i]:
+            aa,bb=o.Shape.BoundBox,b.Shape.BoundBox
+            if all(min(getattr(aa,k+'Max'),getattr(bb,k+'Max'))-max(getattr(aa,k+'Min'),getattr(bb,k+'Min'))>.0001 for k in 'XYZ'):
+                vol=o.Shape.common(b.Shape).Volume
+                if abs(vol)>.001:
+                    print('CLASH',name,o.Name,b.Name,vol,flush=True)
+                    err.append(o.Name)
+    if err:raise ValueError((name,err))
+    if not err:
+        doc.saveAs(W+'/'+name+'.FCStd')
+        print('PASS',name,len(items),flush=True)
+    A.closeDocument(doc.Name)
+for pose in [('upright',0,100,0),('sleep',0,48,0),('look',-20,80,12)]:
+    if not os.getenv("P4_ONE") or pose[0]==os.getenv("P4_ONE"):make(*pose)

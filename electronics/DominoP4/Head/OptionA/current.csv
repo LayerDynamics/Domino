@@ -1,0 +1,2 @@
+sensor,positive_from,positive_to,turns,return_from,return_to,through_return,ocd,monitored_rail,regulated_rail,regulated_to,regulated_return
+CT155,J207.2,U160.1,1,J207.1,U160.15,0,NC,VIN_SENSED_12V,SYS5_5V,JSPI.2,JSPI.6

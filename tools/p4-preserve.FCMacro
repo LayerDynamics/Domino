@@ -1,0 +1,99 @@
+import os, FreeCAD as A, Part, traceback, hashlib
+from pathlib import Path
+out=Path(os.environ['P4_OUT'])
+out.mkdir(exist_ok=True,parents=True)
+f=open(out/'preserve.txt','w')
+def log(*x):print(*x,file=f,flush=True)
+V=A.Vector
+errors=[]
+def test(label,val):
+ log(label,val)
+ if abs(val)>1e-6:errors.append(label)
+def window(x,l,y0,y1,z0,z1,r):
+ b=Part.makeBox(l,y1-y0,z1-z0,V(x,y0,z0))
+ return b.makeFillet(r,[e for e in b.Edges if e.BoundBox.XLength>l-.1])
+def load(p):
+ log(p,hashlib.sha256(p.read_bytes()).hexdigest())
+ d=A.openDocument(str(p))
+ return {o.Name:o.Shape for o in d.Objects if o.isDerivedFrom('Part::Feature') and o.Visibility and o.Shape.Solids}
+def metrics(s):
+ b=s.BoundBox
+ return len(s.Solids),round(s.Volume,5),*[round(x,5) for x in (b.XMin,b.YMin,b.ZMin,b.XMax,b.YMax,b.ZMax)]
+try:
+ base=load(Path(os.environ['P4_BASE']))
+ s=load(Path(os.environ['P4_MODEL']))
+ log('counts',len(base),len(s),'missing',sorted(base.keys()-s.keys()),'added',sorted(s.keys()-base.keys()))
+ errors+=sorted(base.keys()-s.keys())
+ for k in sorted(base.keys() & s.keys()):
+  if metrics(base[k])!=metrics(s[k]):log('changed',k,metrics(base[k]),metrics(s[k]))
+  if len(base[k].Solids)>len(s[k].Solids):
+   test('lost solids '+k,len(base[k].Solids)-len(s[k].Solids)-(len(s['ShellRearGuardM3'].Solids) if k=='ShellM3' else 0))
+ for k in ('PianoKey','PianoKey001','Dial','Rotary'):
+  test(k,metrics(s[k])!=metrics(base[k]))
+ test('unwanted',sum(k.startswith(('Cross','Pedestal','ShellFrontLeft','ShellFrontRight','Dpad')) for k in s))
+ for side,x,l,y1,z1,panel in [('Left',-109,32,-11,67,'ShellLeftVentCartridge'),('Right',77,32,-5,70,'ShellRightIOPanel')]:
+  rail=s[side+'Rail']
+  for i in range(6):
+   z=36.5+i*5.2
+   g=window(x,l,11,43,z-1.2,z+1.2,.9)
+   for name in (side+'Rail',panel,'Shell'+side+'Side'):
+    test(name+' vent '+str(i),s[name].common(g).Volume)
+  for z,desc in [(z1,'rail window'),(74,'full bezel aperture')]:
+   g=window(x,l,-43,y1-2,24,z,2.4)
+   log('baseline',side,desc,base[side+'Rail'].common(g).Volume)
+   hit=rail.common(g)
+   if hit.Volume>1e-6:log('bounds',hit.BoundBox)
+   test(side+' '+desc,hit.Volume)
+ for x,name in [(38.73,'J5'),(51.73,'J6')]:
+  b,=[a.BoundBox for a in s['RoboticsCarrier'].Solids if abs(a.BoundBox.XMin-x)<.01 and abs(a.BoundBox.YMin+51.77)<.01 and a.BoundBox.ZLength>10]
+  g=Part.makeBox(b.XLength+.5,b.YLength+.5,22,V(b.XMin-.25,b.YMin-.25,b.ZMax+.01))
+  log(name,g.BoundBox)
+  test(name,s['ShellTopDeckRight'].common(g).Volume)
+ seats=[
+        ('BaseSpliceL', 'BasePlateCenter'),
+        ('BaseSpliceL', 'BasePlateLeft'),
+        ('BaseSpliceR', 'BasePlateCenter'),
+        ('BaseSpliceR', 'BasePlateRight'),
+        ('LeftRail', 'BasePlateLeft'),
+        ('RightRail', 'BasePlateRight'),
+        ('LeftBayTray', 'LeftRail'),
+        ('RightBayTray', 'RightRail'),
+        ('CutLoopMount', 'LeftRail'),
+        ('RearBridge', 'RightRail'),
+        ('PowerJackBlock', 'RightRail'),
+        ('Backplane', 'LeftBayTray'),
+        ('FuseEnvelope', 'Backplane'),
+        ('RoboticsCarrier', 'RightBayTray'),
+        ('CutLoop', 'CutLoopMount'),
+        ('Socket', 'RearBridge'),
+        ('Socket', 'BasePlateCenter'),
+        ('PowerJack', 'PowerJackBlock'),
+        ('ShellFrontCowl',         'LeftRail'),
+        ('ShellFrontCowl',         'RightRail'),
+        ('ShellLeftSide',          'LeftRail'),
+        ('ShellRightSide',         'RightRail'),
+        ('ShellRearPanel',         'LeftRail'),
+        ('ShellRearPanel',         'RearBridge'),
+        ('ShellTopDeckLeft',       'ShellFrontCowl'),
+        ('ShellTopDeckLeft',       'ShellLeftSide'),
+        ('ShellTopDeckLeft',       'ShellRearPanel'),
+        ('ShellTopDeckLeft',       'LeftRail'),
+        ('ShellTopDeckRight',      'ShellFrontCowl'),
+        ('ShellTopDeckRight',      'ShellRightSide'),
+        ('ShellTopDeckRight',      'ShellRearPanel'),
+        ('ShellTopDeckRight',      'RightRail'),
+        ('ShellLeftDebugBezel',    'ShellLeftSide'),
+        ('ShellLeftVentCartridge', 'ShellLeftSide'),
+        ('ShellRightGpioBezel',    'ShellRightSide'),
+        ('ShellRightIOPanel',      'ShellRightSide'),
+        ('ShellRearPowerBezel',    'ShellRearPanel'),
+ ]
+ for a,b in seats:
+  test(a+' '+b,s[a].distToShape(s[b])[0])
+ for i,u in enumerate(s['FuseEnvelope'].Solids):test('fuse '+str(i),u.distToShape(s['Backplane'])[0])
+ log('DONE',errors)
+except BaseException:
+ traceback.print_exc(file=f)
+ errors.append("check aborted")
+f.close()
+os._exit(int(bool(errors)))

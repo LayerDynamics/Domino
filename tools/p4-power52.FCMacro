@@ -1,0 +1,260 @@
+"""Mount two KiCad STEP assemblies in the keyed P51 trial. Operate on a new file only."""
+import FreeCAD as App
+import Part
+import hashlib
+import json
+import os
+from pathlib import Path
+import traceback
+
+V = App.Vector
+# Lower left XY, board underside Z, board dimensions, NPTHs from KiCad top left.
+BOARDS = {
+    "Motor51": ((-52, -40, 16), (48, 32), [(45, 3), (26, 29)]),
+    "Startup51": ((-70.5, 39, 21), (32, 24), [(16, 2.5), (16, 21.5)]),
+}
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def bounds(s):
+    return s.optimalBoundingBox(False)
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def add_mount(doc, name, center, thickness):
+    # Proposed bonded boss. Explicit glue line and blind tapped volume.
+    height = center.z - 10
+    def cylinder(r, length, z):
+        return Part.makeCylinder(r, length, V(center.x, center.y, z))
+    adhesive = cylinder(2.4, .2, 10)
+    boss = cylinder(2.4, height-.2, 10.2).cut(cylinder(1.0, 5.6, center.z-5.5))
+    screw = cylinder(1.0, 6, center.z+thickness-6).fuse(
+        cylinder(1.9, 2, center.z+thickness))
+    objects = []
+    for suffix, shape in [('Bond',adhesive), ('Boss',boss), ('M2',screw)]:
+        o = doc.addObject('Part::Feature', name + suffix)
+        o.Shape = shape
+        o.Label = name + ' ' + suffix + ' (nominal)'
+        objects.append(o.Name)
+    # Require full contact area on solid base. A point or a line is insufficient.
+    seat = cylinder(2.4, .05, 9.95)
+    require(abs(seat.common(doc.BasePlateCenter.Shape).Volume-seat.Volume)<1e-5,
+            name+' incomplete base contact')
+    return objects
+
+
+def diode_union(shape, folder, ref='D702'):
+    # KiCad CFP3 marking penetrates its own mould by 0.01 mm. Identify both
+    # using a separate single-reference export. Never join different packages.
+    solids=list(shape.Solids)
+    diode=Part.read(str(folder/(ref+'.step'))).Solids
+    require(len(diode)==4,'Review changed D702 package')
+    body,mark=max(diode,key=lambda s:s.Volume),min(diode,key=lambda s:s.Volume)
+    def index(ref):
+        hits=[i for i,s in enumerate(solids) if (s.CenterOfMass-ref.CenterOfMass).Length<1e-6
+              and abs(s.Volume-ref.Volume)<1e-7 and abs(s.common(ref).Volume-ref.Volume)<1e-7]
+        require(len(hits)==1,('D702 ambiguous solid',hits))
+        return hits[0]
+    i,j=index(body),index(mark)
+    overlap=solids[i].common(solids[j]).Volume
+    require(abs(overlap-.00591890353)<1e-7,'D702 marking geometry changed')
+    joined=solids[i].fuse(solids[j])
+    require(joined.isValid() and len(joined.Solids)==1 and
+            abs(joined.Volume-body.Volume-mark.Volume+overlap)<1e-7,'D702 union volume')
+    print('D702 marking and body union, internal volume mm3',overlap,flush=True)
+    return Part.makeCompound([s for k,s in enumerate(solids) if k not in (i,j)]+[joined])
+
+
+def import_board(doc, folder, name, spec, refresh):
+    (x,y,z), (w,h), holes = spec
+    path = folder / (name+'.step')
+    pcb = Path('electronics/DominoP4/Power') / name / (name+'.kicad_pcb')
+    manifest = json.loads((folder/(name+'.json')).read_text())
+    require(manifest['pcb']==digest(pcb) and manifest['step']==digest(path), name+' stale export')
+    shape = Part.read(str(path))
+    require(shape.isValid() and len(shape.Solids)>1, name+' missing or invalid population')
+    if refresh and name=='Motor51':
+        shape=diode_union(shape,folder)
+        if os.getenv('P4_FILTER54')=='1':
+            shape=diode_union(shape,folder,'D703')
+    matches = [b for s in shape.Solids for b in [bounds(s)]
+               if abs(b.XLength-w)<.02 and abs(b.YLength-h)<.02 and 0.7<b.ZLength<2.5]
+    require(len(matches)==1, (name,'board substrate',matches))
+    b = matches[0]
+    shape.translate(V(x-b.XMin, y-b.YMin, z-b.ZMin))
+    board = doc.getObject(name)
+    if refresh:
+        require(len(board.Shape.Solids)>1 and board.PCBHash, name+' missing source population')
+        if name=='Startup51':
+            require(board.PCBHash==manifest['pcb'],'Startup51 changed')
+    else:
+        require('Q0 envelope' in board.Label and len(board.Shape.Solids)==1, name+' unexpected source')
+    board.Shape = shape
+    board.Label = name+' | KiCad '+manifest['pcb'][:10]
+    for key in ('pcb','step'):
+        if not refresh:
+            board.addProperty('App::PropertyString',key.upper()+'Hash','Source')
+        setattr(board,key.upper()+'Hash',manifest[key])
+    print('POPULATION', name, len(shape.Solids), bounds(shape), flush=True)
+    added = [name]
+    for i,(dx,dy) in enumerate(holes):
+        center = V(x+dx,y+h-dy,z)
+        pilot = Part.makeCylinder(1.08, b.ZLength, center)
+        require(not pilot.common(shape).Solids, (name,'obstructed NPTH',center))
+        mount=name+chr(65+i)
+        if refresh:
+            added.extend(mount+suffix for suffix in ('Bond','Boss','M2'))
+            screw=doc.getObject(mount+'M2').Shape
+            require(pilot.common(screw).Volume>3*b.ZLength, mount+' screw off axis')
+        else:
+            added.extend(add_mount(doc,mount,center,b.ZLength))
+    return added
+
+
+def inspect_entries(parts, name):
+    # Identify screw terminals by their actual wire ports, independent of rotation.
+    solids=parts[name].Solids
+    count=0
+    conflicts=[]
+    reserves=[]
+    for i,s in enumerate(solids):
+        for t in solids[:i]:
+            if s.BoundBox.intersect(t.BoundBox):
+                v=sum(abs(a.Volume) for a in s.common(t).Solids)
+                require(v<1e-5, (name,'internal component overlap',bounds(s),bounds(t),v))
+        box=bounds(s)
+        if max(abs(a-b) for a,b in zip(sorted((box.XLength,box.YLength,box.ZLength)),
+                                        (5.54,6.5,10)))>.01:
+            continue
+        for face in s.Faces:
+            f=bounds(face)
+            if abs(f.ZLength-2.05)>.01 or abs(max(f.XLength,f.YLength)-1.90)>.01:
+                continue
+            center=f.Center
+            direction=V(center.x-box.Center.x,center.y-box.Center.y,0)
+            if box.XLength>box.YLength:
+                direction.y=0
+            else:
+                direction.x=0
+            require(abs(direction.Length-.35)<.01,'Bad terminal depth')
+            direction.normalize()
+            tip=center+direction*2.9
+            probe=Part.makeCylinder(.70,2.85,center+direction*.05,direction)
+            jacket=Part.makeCylinder(1.2,10,tip,direction)
+            shaft=Part.makeCylinder(1.1,22,V(center.x-.35*direction.x,center.y-.35*direction.y,box.ZMax))
+            reserves.extend([probe,jacket])
+            for label,test in [('entry',probe),('jacket',jacket),('tool',shaft)]:
+                for n,obstacle in parts.items():
+                    if not obstacle.BoundBox.intersect(test.BoundBox):
+                        continue
+                    vol=sum(abs(t.Volume) for t in test.common(obstacle).Solids)
+                    if vol>1e-5:
+                        conflicts.append((name,label,n,vol))
+                        print('OBSTRUCTION',name,label,tip,n,round(vol,5),flush=True)
+            print('PORT',name,tip,direction,flush=True)
+            count+=1
+    require(count==(6 if name=='Motor51' else 8), (name,'terminal count',count))
+
+    require(not conflicts, conflicts)
+    return Part.makeCompound(reserves)
+
+
+def relieve_plate(doc):
+    # Local blind relief under tall packages. Leave >=2 mm web and full bond seats.
+    plate=doc.BasePlateCenter
+    original=plate.Shape
+    shape=original
+    for solid in doc.Motor51.Shape.Solids:
+        box=bounds(solid)
+        gap=box.ZMin-10
+        if gap>=3.60499:
+            continue
+        floor=box.ZMin-3.65
+        require(floor>=8,('Insufficient plate web',box))
+        margin=(3.65**2-gap**2)**.5
+        tool=Part.makeBox(box.XLength+2*margin,box.YLength+2*margin,11-floor,
+                          V(box.XMin-margin,box.YMin-margin,floor))
+        print("RELIEF",box,margin,flush=True)
+        for x,y in [(-7,-11),(-26,-37)]:
+            tool=tool.cut(Part.makeCylinder(2.45,6,V(x,y,6)))
+        shape=shape.cut(tool)
+    shape=shape.removeSplitter()
+    require(shape.isValid() and len(shape.Solids)==len(original.Solids),'Invalid plate')
+    for x,y in [(-7,-11),(-26,-37)]:
+        seat=Part.makeCylinder(2.4,.05,V(x,y,9.95))
+        require(abs(shape.common(seat).Volume-seat.Volume)<1e-5,'Bond seat interrupted')
+    plate.Shape=shape
+    print('PLATE removed mm3',original.Volume-shape.Volume,flush=True)
+
+
+def build():
+    source = Path(os.environ['P4_MODEL']).resolve()
+    folder = Path(os.environ['P4_OUT']).resolve()
+    refresh = os.environ.get('P4_REFRESH')=='1'
+    revision = '54' if os.getenv('P4_FILTER54')=='1' else '53' if refresh else '52'
+    target = folder / ('Power'+revision+'.FCStd')
+    require(not target.exists() and target!=source, 'Use an unused target')
+    original = digest(source)
+    doc = App.openDocument(str(source))
+    require(len(doc.HeadBoard.Shape.Solids)==36 and 'J52.1' in doc.DSIPower.Pinout,
+            'Expected P51 keyed HeadA and J52')
+    names = []
+    for key,spec in BOARDS.items():
+        names.extend(import_board(doc,folder,key,spec,refresh))
+    if revision=='54':
+        relieve_plate(doc)
+    doc.recompute()
+    for board in BOARDS:
+        visible={o.Name:o.Shape for o in doc.Objects if o.TypeId=='Part::Feature' and o.Visibility}
+        # Rebuild the gauge against every other object, including the other board's gauge.
+        previous=visible.pop(board+'Entry') if refresh else None
+        reserve=inspect_entries(visible,board)
+        if refresh:
+            require(abs(previous.Volume-reserve.Volume)<1e-5 and
+                    abs(previous.common(reserve).Volume-previous.Volume)<1e-5,
+                    board+' terminal access changed')
+        item=doc.getObject(board+"Entry") if refresh else doc.addObject("Part::Feature",board+"Entry")
+        item.Label=board+" | 10 mm terminal wire entry gauges (Q0)"
+        item.Shape=reserve
+        names.append(item.Name)
+    doc.recompute()
+    before = {n:(len(doc.getObject(n).Shape.Solids),doc.getObject(n).Shape.Volume) for n in names}
+    doc.saveAs(str(target))
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(str(target))
+    parts = {o.Name:o.Shape for o in doc.Objects if o.TypeId=='Part::Feature' and o.Visibility}
+    for n,(count,volume) in before.items():
+        s=parts[n]
+        require(s.isValid() and len(s.Solids)==count and abs(s.Volume-volume)<.001,n+' readback')
+    if revision=='54':
+        gap=parts['Motor51'].distToShape(parts['BasePlateCenter'])[0]
+        print('REOPEN floor gap',gap,flush=True)
+        require(parts['BasePlateCenter'].isValid() and gap>=3.60499,'Floor clearance lost')
+    hits=[]
+    for n in names:
+        a=parts[n]
+        for k,b in parts.items():
+            if n==k or (k in names and k<n) or not a.BoundBox.intersect(b.BoundBox):
+                continue
+            vol=sum(abs(t.Volume) for t in a.common(b).Solids)
+            if vol>1e-5:
+                hits.append((n,k,vol))
+                print('HIT',n,k,vol,flush=True)
+    require(not hits, hits)
+    require(original==digest(source),'Source changed')
+    print('PASS reopened P'+revision,digest(target),len(parts),'features',flush=True)
+    App.closeDocument(doc.Name)
+
+
+try:
+    build()
+except Exception:
+    traceback.print_exc()
+    os._exit(1)

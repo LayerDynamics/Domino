@@ -1,0 +1,55 @@
+"""Run after p4-amplifier.FCMacro with P4_OUT set to staged build folder."""
+import FreeCAD as A, Part, MeshPart, Mesh, math, os
+V=A.Vector
+out=os.environ['P4_OUT']
+target=os.path.join(out,'domino-p4-amplifier.FCStd')
+d=A.openDocument(os.path.abspath(target if os.path.isfile(target) else 'mechanical/domino-p4-amplifier.FCStd'))
+assert not hasattr(d,'StackHardware')
+group=d.addObject('App::DocumentObjectGroup','StackHardware')
+def box(x,y,z,w,l,h):
+    return Part.makeBox(w,l,h,V(x,y,z))
+def add(name,s,finish):
+    o=d.addObject('Part::Feature',name)
+    o.Shape=s.removeSplitter()
+    o.addProperty('App::PropertyString','Finish').Finish=finish
+    group.addObject(o)
+def hexagon(af,z,h):
+    pts=[V(x+af/math.sqrt(3)*math.cos(i*math.pi/3),y+af/math.sqrt(3)*math.sin(i*math.pi/3),z) for i in range(6)]
+    return Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(V(0,0,h))
+def cyl(r,z,h):
+    return Part.makeCylinder(r,h,V(x,y,z))
+def pcb(o):
+    b=o.Shape.Solids[0].optimalBoundingBox(False)
+    return round(b.ZMin,6),round(b.ZMax,6)
+lo,hi=pcb(d.ASX00083)
+u,v=pcb(d.UNO)
+tray=d.BoardTray.Shape.cut(box(-112,-74,15.5,85,65,25))
+for key,x,y,edge,tip in [('LA',-105.5,-19,-102.25,-99.85),('LB',-105.5,-62.4,-102.25,-99.85),
+                         ('RA',-30,-30.5,-33.15,-37.8),('RB',-30,-62.4,-33.15,-35.65)]:
+    side=1 if key[0]=='L' else -1
+    outside=x-3.2*side
+    def block(end,z,t,depth=6):
+        return box(min(outside,end),y-depth/2,z,abs(end-outside),depth,t-z)
+    bore=cyl(1.16,9,30)
+    tray=tray.fuse(block(x+side*7.5,10,15.5)).fuse(block(edge,10,hi-.12)).fuse(block(tip,15,lo,4.8))
+    tray=tray.cut(bore).cut(hexagon(4.28,9,3.85))
+    add('Shelf'+key,block(edge,hi,v-.12).fuse(block(tip,hi,u,4.8)).cut(bore),'graphite')
+    add('Keeper'+key,block(tip,v,36.0,4.8).cut(bore),'orange')
+    add('MtwoBolt'+key,cyl(1,11.0,25).fuse(cyl(1.9,36.0,2)).cut(hexagon(1.5,37.0,2)),'metal')
+    add('MtwoNut'+key,hexagon(4,11.25,1.6).cut(cyl(1,10,3)),'metal')
+for x in (-99,-44):
+    for y in (-70.5,-15.4):
+        tray=tray.fuse(box(x,y,15,3,1.25,17))
+d.BoardTray.Shape=tray.removeSplitter()
+d.recompute()
+for o in [d.BoardTray]+group.Group:
+    assert len(o.Shape.Solids)==1 and o.Shape.isValid(),o.Name
+    if o.Finish!='metal':
+        mesh=MeshPart.meshFromShape(Shape=o.Shape,LinearDeflection=.03,AngularDeflection=.15,Relative=False)
+        mesh.translate(0,0,-o.Shape.BoundBox.ZMin)
+        path=out+'/'+o.Name+'.stl'
+        mesh.write(path)
+        assert Mesh.Mesh(path).isSolid(),o.Name
+d.saveAs(target)
+A.closeDocument(d.Name)
+print('PASS saved',target,flush=True)

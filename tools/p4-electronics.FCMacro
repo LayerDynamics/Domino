@@ -1,0 +1,200 @@
+"""Run isolated with P4_ECAD pointing at fresh KiCad STEP exports and P4_OUT at staging."""
+import FreeCAD as A, Part, os, math, traceback, hashlib
+# Batch only. Launch this from its own process to avoid closing a user session.
+if os.environ.get('P4_BATCH')!='1':raise RuntimeError('Set P4_BATCH=1 for isolated CAD generation only')
+from pathlib import Path
+V=A.Vector
+E=Path(os.environ['P4_ECAD'])
+OUT=Path(os.environ['P4_OUT'])
+SOURCE=Path(os.environ['P4_SOURCE'])
+Z=-44
+def box(x,y,z,l,w,h):return Part.makeBox(l,w,h,V(x,y,z))
+def cyl(x,y,z,r,h):return Part.makeCylinder(r,h,V(x,y,z))
+def rounded(x,y,z,l,w,h,r):
+    b=box(x,y,z,l,w,h)
+    return b.makeFillet(r,[e for e in b.Edges if e.BoundBox.ZLength>h-.01])
+def hexagon(x,y,z,af,h):
+    pts=[V(x+af/math.sqrt(3)*math.cos(i*math.pi/3),y+af/math.sqrt(3)*math.sin(i*math.pi/3),z) for i in range(6)]
+    return Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(V(0,0,h))
+def clean(a,b,desc):
+    if a.BoundBox.intersect(b.BoundBox):
+        common=a.common(b).Volume
+        assert common<.0001,(desc,common)
+def reroute(d):
+    def sweep(points,r):
+        edges=[];last=points[0]
+        for a,b,c in zip(points,points[1:],points[2:]):
+            u=(a-b).normalize();v=(c-b).normalize()
+            i,j=b+u*r,b+v*r
+            assert (i-last).dot(u)<0 and abs(u.dot(v))<1e-7
+            edges.extend([Part.makeLine(last,i),Part.Arc(i,b+(u+v)*r*(1-2**-.5),j).toShape()]);last=j
+        edges.append(Part.makeLine(last,points[-1]))
+        path=Part.Wire(edges)
+        return path.makePipeShell([Part.Wire([Part.makeCircle(1.2,points[0],V(1,0,0))])],True,False),path.Length
+    for n,x,y,a,b,z in [('Positive',67,45,-31,92,53.7),('Return',62,50,-27,93,51.1)]:
+        pts=[V(-46.4,y,65.795),V(a,y,65.795),V(a,b,65.795),V(a,b,z),V(x,b,z),V(x,-6,z),V(x,-6,23.795),V(x,8.4,23.795)]
+        o=d.getObject('Drive'+n)
+        o.Shape,o.RouteLength=sweep(pts,4.2)
+    pts=[V(-46.4,7,65.795),V(-34,7,65.795),V(-34,7,56.8),V(-34,67,56.8),V(-34,67,48.7),V(-34,94.2,48.7),V(56,94.2,48.7),V(56,94.2,28),V(65,94.2,28),V(65,88.53,28),V(65,88.53,40)]
+    d.InputLead1.Shape,d.InputLead1.RouteLength=sweep(pts,2.75)
+    pts=[V(-46.4,12,65.795),V(-36.8,12,65.795),V(-36.8,12,56.8),V(-36.8,67,56.8),V(-36.8,67,46),V(-36.8,88.53,46),V(62,88.53,46)]
+    d.InputLead2.Shape,d.InputLead2.RouteLength=sweep(pts,4.4)
+def install(d):
+    reroute(d)
+    def change(name,s):
+        print(name,len(s.Solids),s.isValid(),flush=True)
+        d.getObject(name).Shape=s.removeSplitter()
+    left=d.LeftFrame.Shape.cut(box(-90,-70,45,15,59,23.95))
+    left=left.fuse(box(-95,-67,69,9,65,8)).fuse(box(-95,-10,36,9,8,35))
+    a,b=V(-95,-63,71),V(-95,-5,39)
+    offset=V(0,0,4)
+    left=left.fuse(Part.Face(Part.makePolygon([a+offset,b+offset,b-offset,a-offset,a+offset])).extrude(V(5,0,0)))
+    right=d.RightFrame.Shape
+    rear=box(-81,68.5,59,80,5,4).fuse(box(-85,68.5,60,6,5,10))
+    left=left.cut(box(-89,-70,68.9,14,59,15))
+    jack=box(56,101,38,29,2,16).cut(Part.makeCylinder(4.35,8,V(65,98,46),V(0,1,0)))
+    right=right.fuse(box(79,69,69,6,33,7)).fuse(box(79,97,49,6,5,23)).fuse(jack)
+    change('BaseDock',d.BaseDock.Shape.cut(box(31.5,68,11,22,4,15)).cut(box(44,68,33,10,4,6)))
+    fast=[]
+    for name,xs,ys,z in [('BP',(-84.5,-39.5),(-64,-16),53),('RC',(33.5,72.5),(-49.5,7.5),60),('SK',(-40.5,-3.5),(65.3,98.3),41.49)]:
+        frame={'BP':left,'RC':right,'SK':rear}[name]
+        for y in ys:
+            if name=='BP':frame=frame.fuse(box(-92,y-2,46,55,4,4))
+            if name=='RC':frame=frame.fuse(box(31,y-2,55.0,52,4,2.5))
+            for x in xs:
+                if name=='SK':
+                    frame=frame.fuse(box(x-2,y-2,57,4,102-y,4))
+                    frame=frame.fuse(cyl(x,y,43,2.45,16)).cut(cyl(x,y,42,1.25,6))
+                    screw=cyl(x,y,z,1.25,5).fuse(cyl(x,y,z-2.5,2.25,2.5)).cut(hexagon(x,y,z-3,2,2))
+                else:
+                    frame=frame.fuse(cyl(x,y,z-7,2.5,7)).cut(cyl(x,y,z-5,1.25,6))
+                    screw=cyl(x,y,z-3.49,1.25,5).fuse(cyl(x,y,z+1.51,2.25,2.5)).cut(hexagon(x,y,z+2.7,2,2))
+                fast.append(screw)
+        if name=='BP':left=frame.fuse(box(-94,-66,46,4,4,25)).fuse(box(-94,-18,46,4,4,25))
+        if name=='RC':right=frame.fuse(box(79,-51,55,5,63,16))
+        if name=='SK':rear=frame
+    # Relieve inward faces for the socket through-hole tails during rearward withdrawal.
+    rear=rear.cut(box(-38.9,62,42.9,33.8,40,2.3))
+    pan=d.Pan.Shape
+    for x in (-40.5,-3.5):
+        for y in (65.3,98.3):
+            pan=pan.cut(cyl(x,y,0,2.9,11))
+    change('Pan',pan)
+    change("LeftFrame",left.fuse(rear))
+    change('RightFrame',right)
+    for o in list(d.Objects):
+        if o.Name in ("Rim","Wrap","IOPanel","ServiceLid") or o.Name.startswith("LidM3"):d.removeObject(o.Name)
+    return Part.makeCompound(fast)
+
+def locate(s,n):
+    if n in ('Backplane','FuseEnvelope'):source,angle,target=1,0,(-62,-40,53)
+    elif n=='RoboticsCarrier':source,angle,target=65,-90,(53,-21,60)
+    else:source,angle,target=-63,90,(-22,81.8,43)
+    s.translate(-V(source,0,Z))
+    s.rotate(V(),V(0,0,1),angle)
+    if source==-63:s.rotate(V(),V(1,0,0),180)
+    s.translate(V(*target))
+    return s
+
+def build():
+    target=OUT/'domino-p4-electronics.FCStd'
+    assert target.resolve()!=SOURCE.resolve()
+    d=A.openDocument(str(SOURCE))
+    fast=install(d)
+    orig=[o.Name for o in d.Objects if o.TypeId=='Part::Feature']
+    g=d.addObject('App::DocumentObjectGroup','InternalElectronics')
+    g.Label='Internal electronics • BP03, RC03 and MC01'
+    parts=[]
+    def add(name,label,shape,color):
+        assert shape.isValid() and shape.Volume>0,name
+        obj=d.addObject('Part::Feature',name)
+        obj.Label=label
+        obj.Shape=shape if name=='SocketScrews' else locate(shape,name)
+        if A.GuiUp:
+            obj.ViewObject.ShapeColor=color
+            obj.ViewObject.LineWidth=1
+        g.addObject(obj)
+        parts.append(obj.Name)
+        return obj
+    add('SocketScrews','M2.5 × 5 • nominal thread envelopes',fast,(.66,.70,.74))
+    packages=[]
+    for n,revision,x,y,w,h,color in [('Socket','Control socket',-83,22,50,44,(.18,.4,.51)),('Backplane','BP03',-25,27.5,52,55,(.12,.42,.34)),('RoboticsCarrier','RC03',33,23,64,46,(.08,.32,.49))]:
+        path=E/(n+'.step')
+        s=Part.read(str(path))
+        s.translate(V(x-50,y+50,Z))
+        pcb=next(so for so in s.Solids if abs(so.BoundBox.XLength-w)<.01 and abs(so.BoundBox.YLength-h)<.01)
+        thick=pcb.BoundBox.ZLength
+        print(n,len(s.Solids),s.BoundBox,thick,flush=True)
+        obj=add(n,revision+' • '+n,s,color)
+        obj.addProperty('App::PropertyString','SourceSHA256','ECAD')
+        obj.SourceSHA256=hashlib.sha256(path.read_bytes()).hexdigest()
+        packages.append(obj.Name)
+        holes=[f.Surface.Center for f in pcb.Faces if isinstance(f.Surface,Part.Cylinder) and abs(f.Surface.Radius-1.35)<.001]
+        assert len(holes)==4
+        for u in (x+3.5,x+(36.5 if n=="Socket" else w-3.5)):
+            for v in (y-3.5,y-h+3.5):
+                assert any(math.hypot(u-p.x,v-p.y)<.001 for p in holes)
+
+        if n=='Backplane':bp_thick=thick
+    # Header and socket bodies meet at Z + 5.995. Module top-left is located
+    # from the 2x10 connector center, not from a rounded board bounding box.
+    module=Part.read(str(E/'Module.step'))
+    module.translate(V(-63-63.335,114.77,Z+7.08))
+    mc=add('ControlModule','MC01 • removable Control',module,(.16,.48,.46))
+    mc.addProperty('App::PropertyString','SourceSHA256','ECAD')
+    mc.SourceSHA256=hashlib.sha256((E/'Module.step').read_bytes()).hexdigest()
+    packages.append(mc.Name)
+    fuse=Part.makeCompound([box(-25+cx-3.905,27.5-41.45-2.125,Z+bp_thick,7.81,4.25,6) for cx in (19.8,32.7)])
+    add('FuseEnvelope','F1 / F2 • clearance only, assumed 6 mm high',fuse,(.95,.59,.12))
+    # Mechanical reservations. Do not represent stock board envelopes as vendor models.
+    # MC01 PCB Z=-36.92, sockets end at -26.825. Allow 22 mm over PCB top.
+    pico=box(-73.5,12.60,-24.8,21,51,11.39)
+    c6=box(-75.7,-74.43,-24.8,25.4,51.8,11.39)
+    aerial=box(-72.15,-22.63,-24.8,18.3,6.50,11.39)
+    reserved=add('ControlEnvelopes','Pico 2 and C6 • fit allowances only',Part.makeCompound([pico,c6,aerial]),(.49,.73,.84))
+    if A.GuiUp:reserved.ViewObject.Transparency=65
+    d.recompute()
+    if A.GuiUp:
+        import FreeCADGui as G
+        v=G.activeDocument().activeView()
+        v.viewAxonometric()
+        v.fitAll()
+        G.updateGui()
+    d.saveAs(str(target));A.closeDocument(d.Name)
+    d=A.openDocument(str(target))
+    for i,n in enumerate(parts):
+        shape=d.getObject(n).Shape
+        assert shape.isValid() and shape.Volume>0,n
+        for other in orig+parts[:i]:
+            clean(shape,d.getObject(other).Shape,(n,other))
+    assert len(d.SocketScrews.Shape.Solids)==12
+    for name in ('LeftFrame','RightFrame','BaseDock','InputLead1','InputLead2','DrivePositive','DriveReturn'):
+        s=d.getObject(name).Shape
+        assert s.isValid() and len(s.Solids)==1,name
+        for other in orig:
+            if other!=name:clean(s,d.getObject(other).Shape,(name,other))
+        print('REOPENED',name,s.BoundBox,flush=True)
+    for name,support in [('Backplane','LeftFrame'),('Socket','LeftFrame'),('RoboticsCarrier','RightFrame'),('ControlModule','Socket'),('PowerJack','RightFrame')]:
+        s=d.getObject(name).Shape
+        gap=s.distToShape(d.getObject(support).Shape)[0]
+        print('REOPENED',name,s.BoundBox,'seating gap',gap,flush=True)
+        assert gap<.001
+    for n in ('LeftFrame','RightFrame','BaseDock','Pan'):
+        d.getObject(n).Shape.exportStep(str(OUT/(n+'.step')))
+    if A.GuiUp:
+        for o in d.Objects:
+            if o.TypeId=='Part::Feature':o.Visibility=o.Name in parts
+        v=G.activeDocument().activeView()
+        v.viewAxonometric();v.fitAll();G.updateGui()
+        v.saveImage(str(E/'base.png'),1300,950,'Current')
+    print('PASS mounted electronics',target,len(parts),flush=True)
+try:
+    import contextlib
+    with open(E/'fit.log','w') as results,contextlib.redirect_stdout(results):
+        build()
+except BaseException:
+    with open(E/'fit.log','a') as errors:traceback.print_exc(file=errors)
+    traceback.print_exc()
+    if A.GuiUp:os._exit(1)
+    raise
+if A.GuiUp:os._exit(0)

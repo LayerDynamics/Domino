@@ -1,0 +1,30 @@
+"""Install the protected torso inlet and dedicated moving pair in an isolated product copy."""
+import os, runpy, traceback
+from pathlib import Path
+import FreeCAD as App
+
+def build():
+    assert os.environ['P4_BATCH']=='1'
+    target=Path(os.environ['P4_OUT'])/'powered'/'domino-p4-electronics.FCStd'
+    target.parent.mkdir(parents=True,exist_ok=True)
+    assert not target.exists()
+    d=App.openDocument(os.path.abspath(os.environ['P4_SOURCE']))
+    assert not d.getObject('HeadSupplyHarness')
+    for script in ('p4-torso-feed.py','p4-neck-feed.py'):
+        runpy.run_path(str(Path(__file__).with_name(script)))['install'](d)
+    d.recompute()
+    d.saveAs(str(target))
+    App.closeDocument(d.Name)
+    d=App.openDocument(str(target))
+    assert len(d.HeadSupplyHarness.Group)==6
+    for part in d.HeadSupplyHarness.Group:
+        assert part.Shape.isValid() and part.Shape.Solids
+        print(part.Name,part.Shape.BoundBox,flush=True)
+    print('PASS head feed',target,flush=True)
+
+try:
+    build()
+except BaseException:
+    traceback.print_exc()
+    os._exit(1)
+os._exit(0)

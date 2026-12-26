@@ -1,0 +1,119 @@
+"""Batch FreeCAD. Build the front-access camera cartridge and its substitute blank."""
+import FreeCAD as A, Part, os, traceback, math
+from pathlib import Path
+
+if os.environ.get('P4_BATCH') != '1':
+    raise RuntimeError('Run only in a dedicated process with P4_BATCH=1')
+out = Path(os.environ['P4_OUT'])
+src = Path(os.environ['P4_SOURCE'])
+target = out / 'face.FCStd'
+assert src.resolve() != target.resolve() and not target.exists()
+V = A.Vector
+Y = V(0, 1, 0)
+log = (out / 'face.log').open('w')
+def report(*values):
+    print(*values, file=log, flush=True)
+
+def panel(w, h, r, y, length):
+    b = Part.makeBox(w, length, h, V(80-w/2, y, 199.5-h/2))
+    return b.makeFillet(r, [e for e in b.Edges if e.BoundBox.YLength > length-.01])
+
+def pin(x,z,r,y,length):
+    return Part.makeCylinder(r,length,V(x,y,z),Y)
+
+def screw(z):
+    h = pin(80,z,1.85,-68.3,1.5)
+    pts = [V(80+.866*math.cos(i*math.pi/3), -68.4, z+.866*math.sin(i*math.pi/3)) for i in range(6)]
+    key = Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(Y*1.0)
+    return h.cut(key).fuse(pin(80,z,.79,-66.8,6))
+
+def check(shape):
+    assert len(shape.Solids)==1 and shape.isValid() and shape.Volume>0
+    return shape
+
+def clear(a,b,what):
+    if a.BoundBox.intersect(b.BoundBox):
+        overlap=a.common(b).Volume
+        assert overlap<.0001,(what,overlap)
+
+def make():
+    d=A.openDocument(str(src))
+    assert d.getObject('J1SFW') and not d.getObject('CameraPlate')
+    assert abs(d.Camera.Shape.BoundBox.XMin-67.5)<.001
+    s=d.Surround.Shape.cut(panel(27.2,28,2,-70,21))
+    flange=panel(27.8,45,4,-66.8,1.8)
+    # One asymmetric locating pin. The outer flange seats against the flat CRT face.
+    s=s.cut(pin(74,218,1.25,-66,4))
+    flange=flange.fuse(pin(74,218,1,-65,2.2))
+    for z in [181,218]:
+        s=s.cut(pin(80,z,.82,-66,6))
+        flange=flange.cut(pin(80,z,1.15,-68,5))
+    d.Surround.Shape=check(s.removeSplitter())
+    base=flange.fuse(panel(26.4,27.2,1.6,-65,3)).removeSplitter()
+    blank=check(base)
+    plate=base.cut(pin(80,197,8.4,-68,9))
+    for x in [69.7,90.5]:
+        for z in [197,209.4]:
+            plate=plate.fuse(pin(x,z,2.07,-62.5,6)).cut(pin(x,z,.82,-61.1,5))
+    plate=check(plate.removeSplitter())
+    g=d.addObject('App::DocumentObjectGroup','CameraAccess')
+    g.Label='Camera  |  disconnect CSI before withdrawal'
+    def add(n,shape,colour):
+        o=d.addObject('Part::Feature',n)
+        o.Shape=shape
+        g.addObject(o)
+        if A.GuiUp:
+            o.ViewObject.ShapeColor=colour
+        return o
+    add('CameraPlate',plate,(.26,.30,.33))
+    for i,z in enumerate([181,218]):
+        add('CameraRetainer'+str(i),check(screw(z)),(.72,.74,.77))
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(target))
+    report('Reopened',target)
+    check(d.Surround.Shape)
+    moving=[d.CameraPlate,d.Camera,d.J1SFW]+[o for o in d.VisionMounts.Group if o.Name.startswith('CamFastener')]
+    assert len(moving)==7
+    screws=[d.CameraRetainer0,d.CameraRetainer1]
+    # These are the separate FFC end pieces removed for the service test.
+    tail=[d.J1Pads,d.J1Tail,d.J1Support]
+    fixed=[o for o in d.Objects if o.TypeId=='Part::Feature' and o.Visibility and o not in moving+screws+tail]
+    for i,o in enumerate(moving+screws):
+        for p in (moving+screws)[:i]+fixed+tail:
+            if o==d.J1SFW and p in tail: continue
+            clear(o.Shape,p.Shape,(o.Name,p.Name))
+    report('Installed solids checked',len(fixed),'fixed parts. J1 contact engagement excluded.')
+    for variant,face in [('CameraPlate',d.CameraPlate.Shape),('CameraBlank',blank)]:
+        check(face)
+        for p in fixed+screws+tail:
+            clear(face,p.Shape,(variant,p.Name))
+        assert face.distToShape(d.Surround.Shape)[0]<.001
+        wrong=face.copy()
+        wrong.rotate(V(80,0,199.5),Y,180)
+        overlap=wrong.common(d.Surround.Shape).Volume
+        assert overlap>2,overlap
+        report(variant,'inverted key interference mm3',overlap)
+        face.exportStep(str(out/(variant+'.step')))
+    # A continuous, conservative sweep of the moving geometry inside the bezel,
+    # plus independent guide, fastener and tool sweeps. The flange stays forward.
+    for name,gauge in [('throat',panel(26.4,27.2,1.6,-92,39.24)),
+                       ('key',pin(74,218,1,-92,29.2)),
+                       ('flange',panel(27.8,45,4,-92,27))]:
+        for p in fixed: clear(gauge,p.Shape,(name,p.Name))
+    for z in [181,218]:
+        tool=pin(80,z,2.5,-99,32.2)
+        for p in fixed+moving: clear(tool,p.Shape,('driver',p.Name))
+    report('PASS throat, flange, asymmetric key and retainer access gauges')
+    for name,shape in [('CameraSurround',d.Surround.Shape),('CameraRetainer',screws[0].Shape)]:
+        shape.exportStep(str(out/(name+'.step')))
+    report('PASS camera and blank')
+try:
+    make()
+except BaseException:
+    traceback.print_exc(file=log)
+    log.close()
+    os._exit(1)
+log.close()
+os._exit(0)

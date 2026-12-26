@@ -1,0 +1,42 @@
+import runpy
+from pathlib import Path
+"""Verify the actual output file. Fails on accidentally promoted intermediate decks."""
+import FreeCAD as A, os
+from pathlib import Path
+path=Path(os.environ['P4_MODEL']).resolve()
+d=A.openDocument(str(path))
+for n in ('Cross','PadFace','Grille','GrateFix','ExpansionPlinth','BaseTray','Wrap','ServiceLid','IOPanel'):
+    assert d.getObject(n) is None,n
+for n in ('CameraPlate','KeyCarrier','PianoKey','PianoKey001','Dial','Rotary','EncoderMounts','HeadBoard','UNO'):
+    assert d.getObject(n).Shape.isValid(),n
+assert len([o for o in d.Deck.Group if o.Name.startswith('Switch')])==2
+assert len(d.EncoderMounts.Shape.Solids)==4
+for obj in [d.UNO,d.ASX00083,d.BoardTray,*d.StackHardware.Group]:
+    b=obj.Shape.optimalBoundingBox(False)
+    assert b.ZMin>200 and b.ZMax<250,(obj.Name,b)
+assert len(d.HeadCompute.Group)==3 and len(d.BackplaneLinks.Group)==12
+assert len(d.RearKeepers.Shape.Solids)==4
+assert d.CSIFlexLoop.Shape.BoundBox.ZMin>175
+assert d.BoardTray.Shape.distToShape(d.Bonnet.Shape)[0]<.001
+for name in ('VideoChannel','AudioChannel','TouchChannel','TrayM3x8'):
+    assert d.getObject(name) is None,name
+for n in ('Backplane','RoboticsCarrier','Socket','ControlModule','CutLoop','TorsoBoard','PowerBoard'):
+    s=d.getObject(n).Shape
+    b=s.optimalBoundingBox(False)
+    print(n,b,flush=True)
+    assert b.XMin>=-107 and b.XMax<=107 and b.YMin>=-102 and b.YMax<=103 and b.ZMin>=0 and b.ZMax<=94,n
+# Include all feature solids. Curved solids near the limits need exact extents.
+parts=[d.getObject(n) for n in runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](d)]
+limits=[o.Shape.optimalBoundingBox(False) for o in parts if o.Shape.BoundBox.ZMax>249 or o.Shape.BoundBox.ZMin<1]
+low=min(b.ZMin for b in limits)
+high=max(b.ZMax for b in limits)
+assert abs(low+70)<.001 and abs(high-250)<.001 and abs(high-low-320)<.001,(low,high)
+print('Neutral height mm',high-low,flush=True)
+export_parts = ('BasePlateCenter','BasePlateLeft','BasePlateRight','BaseSpliceL','BaseSpliceR',
+                'LeftRail','RightRail','RearBridge','LeftBayTray','RightBayTray','CutLoopMount',
+                'PowerJackBlock','BaseDock','BoardTray','Bonnet') if d.getObject('BasePlateCenter') else (
+                'LeftFrame','RightFrame','Pan','BaseDock','BoardTray','Bonnet')
+for name in export_parts:
+    d.getObject(name).Shape.exportStep(str(Path(os.environ['P4_OUT'])/(name+'.step')))
+print('',flush=True)
+print('PASS open chassis',path,flush=True)

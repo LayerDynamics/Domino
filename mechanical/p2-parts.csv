@@ -1,0 +1,4 @@
+file,qty,selection,manufacturer_url,zip_member,sha256
+uno.stp,1,Arduino UNO Q ABX00162 simplified,https://docs.arduino.cc/resources/models/ABX00162-step.zip,UNO Q simplified.stp,0be7caccc4b64064472271e015b6a8e43a23c6840685840ac9545501fd07f1d0
+5880.step,1,Adafruit STEMMA QT encoder 5880,https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/5880%20Rotary%20Encoder%20I2C%20STEMMA%20QT/5880%20Rotary%20Encoder%20I2C%20STEMMA%20QT.step,,6cc3019dcd6dd55713e32170545c98363a6a1d94c8c210f5b75e6169acf619b5
+330.stp,1,ROBOTIS XL330-M288 family CAD,https://www.dropbox.com/s/qlzmp8mlvzrxmzu/XL%2CXC-330.stp?dl=1,,e2f7b060801a1d6a21f23bca2554f29a402f7d73b8498cb201c9e6adf3139eb6

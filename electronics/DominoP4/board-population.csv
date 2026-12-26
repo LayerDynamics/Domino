@@ -1,0 +1,65 @@
+Board,Reference,Value,Footprint
+Torso,C101,470u 10V,Capacitor_THT:CP_Radial_D8.0mm_P3.50mm
+Torso,C102,10u 16V X7R,Capacitor_SMD:C_0805_2012Metric
+Torso,C103,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+Torso,D101,PESD5V0U1BA,Diode_SMD:D_SOD-323
+Torso,H101,M2,MountingHole:MountingHole_2.2mm_M2
+Torso,H102,M2,MountingHole:MountingHole_2.2mm_M2
+Torso,J101,F2 5V IN  1-  2+,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+Torso,J102,M1 FRONT,Connector_JST:JST_EH_B3B-EH-A_1x03_P2.50mm_Vertical
+Torso,J103,M2 REAR,Connector_JST:JST_EH_B3B-EH-A_1x03_P2.50mm_Vertical
+Torso,J104,M3 YAW,Connector_JST:JST_EH_B3B-EH-A_1x03_P2.50mm_Vertical
+Torso,J105,TTL  1 RTN  2 DATA,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+Torso,R101,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,C201,47u 10V X5R,Capacitor_SMD:C_1206_3216Metric
+HeadAKeyed,C202,10u 16V X7R,Capacitor_SMD:C_0805_2012Metric
+HeadAKeyed,C203,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+HeadAKeyed,C204,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+HeadAKeyed,C205,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+HeadAKeyed,C206,100n,Capacitor_SMD:C_0402_1005Metric
+HeadAKeyed,C207,100n,Capacitor_SMD:C_0402_1005Metric
+HeadAKeyed,C208,10n,Capacitor_SMD:C_0402_1005Metric
+HeadAKeyed,C209,10n,Capacitor_SMD:C_0402_1005Metric
+HeadAKeyed,H201,M2,MountingHole:MountingHole_2.2mm_M2
+HeadAKeyed,H202,M2,MountingHole:MountingHole_2.2mm_M2
+HeadAKeyed,J201,JMISC MI2S0,Connector_JST:JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical
+HeadAKeyed,J202,MIC L,Connector_JST:JST_GH_BM05B-GHS-TBT_1x05-1MP_P1.25mm_Vertical
+HeadAKeyed,J203,MIC R,Connector_JST:JST_GH_BM05B-GHS-TBT_1x05-1MP_P1.25mm_Vertical
+HeadAKeyed,J204,AMP,Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical
+HeadAKeyed,J205,F1 5V,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+HeadAKeyed,J206,282834-2,Head:TE_282834-2_Edge
+HeadAKeyed,J207,VIN OUT,Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical
+HeadAKeyed,J208,ADC 3V3,Connector_JST:JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical
+HeadAKeyed,J209,PANEL SENSE,Connector_JST:JST_SH_BM02B-SRSS-TB_1x02-1MP_P1.00mm_Vertical
+HeadAKeyed,R201,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,R202,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,R203,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,R204,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,R205,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,R206,33R 1%,Resistor_SMD:R_0603_1608Metric
+HeadAKeyed,R207,100k 0.1%,Resistor_SMD:R_0402_1005Metric
+HeadAKeyed,R208,100k 0.1%,Resistor_SMD:R_0402_1005Metric
+HeadAKeyed,R209,2.2k,Resistor_SMD:R_0402_1005Metric
+HeadAKeyed,R210,2.2k,Resistor_SMD:R_0402_1005Metric
+HeadAKeyed,TP201,VIN+,TestPoint:TestPoint_Pad_D1.0mm
+HeadAKeyed,TP202,VIN-,TestPoint:TestPoint_Pad_D1.0mm
+HeadAKeyed,U201,ISO6540F,Package_SO:SSOP-16_3.9x4.9mm_P0.635mm
+HeadAKeyed,U202,INA500CIDCKR,Package_TO_SOT_SMD:SOT-363_SC-70-6
+HeadAKeyed,U203,INA500CIDCKR,Package_TO_SOT_SMD:SOT-363_SC-70-6
+Power,D501,SMBJ15A,Diode_SMD:D_SMB
+Power,D502,SMBJ5.0A,Diode_SMD:D_SMB
+Power,F501,4A MINI,Fuse:Fuseholder_Blade_Mini_Keystone_3568
+Power,F502,7.5A MINI,Fuse:Fuseholder_Blade_Mini_Keystone_3568
+Power,F503,2A MINI,Fuse:Fuseholder_Blade_Mini_Keystone_3568
+Power,J501,12V IN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+Power,J502,BUCK VIN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+Power,J503,BUCK OUT 5V,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+Power,J504,ACTUATORS,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+Power,J505,AUDIO,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal"
+CT155,C1551,47nF,Capacitor_SMD:C_0603_1608Metric
+CT155,C1552,4.7nF,Capacitor_SMD:C_0603_1608Metric
+CT155,C1553,47nF,Capacitor_SMD:C_0603_1608Metric
+CT155,CT155,HO 6-P/SP33,Sensor:HO6_P_SP33
+CT155,H1551,M2,MountingHole:MountingHole_2.2mm_M2
+CT155,H1552,M2,MountingHole:MountingHole_2.2mm_M2
+CT155,J155,BM05B-SRSS-TB,Connector_JST:JST_SH_BM05B-SRSS-TB_1x05-1MP_P1.00mm_Vertical

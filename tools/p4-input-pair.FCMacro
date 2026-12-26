@@ -1,0 +1,73 @@
+"""J501 input pair. Provisional lug registration, no energization."""
+import FreeCAD as A,Part,os
+V=A.Vector
+root=os.path.abspath('mechanical')
+def sweep(points,r):
+    edges=[]
+    last=points[0]
+    for a,b,c in zip(points,points[1:],points[2:]):
+        u=(a-b).normalize()
+        v=(c-b).normalize()
+        i,j=b+u*r,b+v*r
+        assert (i-last).dot(u)<0 and abs(u.dot(v))<1e-7
+        edges.extend([Part.makeLine(last,i),Part.Arc(i,b+(u+v)*r*(1-2**-.5),j).toShape()])
+        last=j
+    edges.append(Part.makeLine(last,points[-1]))
+    path=Part.Wire(edges)
+    shape=path.makePipeShell([Part.Wire([Part.makeCircle(1.2,points[0],V(1,0,0))])],True,False)
+    assert shape.isValid() and len(shape.Solids)==1
+    return shape,path.Length
+d=A.openDocument(root+'/domino-p4-inlet.FCStd')
+target=os.path.join(os.getenv('P4_OUT',root),'domino-p4-input-pair.FCStd')
+g=d.addObject('App::DocumentObjectGroup','InputHarness')
+for index,x,y,z in [(1,-34,7,25),(2,-38,12,46)]:
+    pts=[V(-46.4,y,65.795),V(x,y,65.795),V(x,y,56.8),V(x,67,56.8),V(x,67,z),V(x,88.53,z)]
+    if index==1:
+        pts.extend([V(65,88.53,z),V(65,88.53,40)])
+        axis=V(0,0,1)
+    else:
+        pts.append(V(62,88.53,z))
+        axis=V(1,0,0)
+    wire,length=sweep(pts,4.4)
+    tip=Part.makeCylinder(.5,3 if index==1 else 8,pts[-1],axis)
+    # Nominal solder fillet on the entry face, no prediction of wetting.
+    depth=1.8384 if index==1 else 6.25
+    fillet=Part.makeCone(.72,1.03,.6,pts[-1]+axis*(depth-.6),axis).cut(tip)
+    for kind,shape in [('InputLead',wire),('BareEnd',tip),('LugFillet',fillet)]:
+        obj=d.addObject('Part::Feature',kind+str(index))
+        obj.Shape=shape
+        obj.Label=f'J501.{index} to J413.{index} {kind} VERIFY LUG'
+        if kind=='InputLead':
+            obj.addProperty('App::PropertyLength','RouteLength','Harness')
+            obj.RouteLength=length
+        g.addObject(obj)
+def inspect():
+    hits=[]
+    assert len(d.InputHarness.Group)==6
+    for i in ('1','2'):
+        lead=d.getObject('InputLead'+i)
+        tip=d.getObject('BareEnd'+i).Shape
+        solder=d.getObject('LugFillet'+i).Shape
+        for a,b in [(lead.Shape,tip),(tip,solder),(solder,d.PowerJack.Shape)]:
+            gap=a.distToShape(b)[0]
+            assert gap<.001,gap
+        print('J501.'+i,'jacket_mm',lead.RouteLength,'tip_lug_gap_mm',tip.distToShape(d.PowerJack.Shape)[0],flush=True)
+
+    for w in d.InputHarness.Group:
+        print('CHECK',w.Name,w.Shape.Volume,flush=True)
+        for o in d.Objects:
+            if o==w or o.TypeId!='Part::Feature':continue
+            if not w.Shape.BoundBox.intersect(o.Shape.BoundBox):continue
+            for s in o.Shape.Solids:
+                if not s.BoundBox.intersect(w.Shape.BoundBox):continue
+                v=w.Shape.common(s).Volume
+                if v>.001:hits.append((w.Name,o.Name,round(v,3)))
+    print('HITS',hits,flush=True)
+    assert not hits
+d.recompute()
+inspect()
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+inspect()
+print('PASS input pair',target,flush=True)

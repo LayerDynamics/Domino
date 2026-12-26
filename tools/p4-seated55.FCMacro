@@ -1,0 +1,121 @@
+"""Build the seated variant beside the untouched rigid model. Never edit the input."""
+from pathlib import Path
+import FreeCAD as App
+import Part
+import hashlib
+import os
+import runpy
+import traceback
+
+PAIRS = {('UNO','ASX00083'):58.095710, ('J1SFW','J1Pads'):.036863,
+         ('J1SFW','J1Tail'):.115379, ('J1SFW','J1Support'):.000283}
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def geometry(doc):
+    return {o.Name:o.Shape for o in doc.Objects if o.TypeId=='Part::Feature' and o.Visibility}
+
+
+def overlaps(parts, seated):
+    for (a,b),v in PAIRS.items():
+        intersection = parts[a].common(parts[b])
+        observed = sum(abs(s.Volume) for s in intersection.Solids)
+        print('seated' if seated else 'rigid',a,b,observed,flush=True)
+        if seated:
+            if observed>1e-8:
+                raise ValueError((a,b,observed))
+        elif abs(observed-v)>1e-6:
+            raise ValueError(('Rigid control changed',a,b,observed,v))
+
+
+def engagement(before,after):
+    # Seating must preserve the distributed parts' datums and electrical contact.
+    api=runpy.run_path("tools/p4_seated55_uno.py")
+    for i,j,x,_ in api["ROWS"]:
+        socket=after['UNO'].Solids[i]
+        header=after['ASX00083'].Solids[j]
+        depth=socket.BoundBox.ZMax-header.BoundBox.ZMin
+        if abs(depth-3.048)>.001:
+            raise ValueError(('Unseated header',i,depth))
+        flats=[face for face in socket.Faces if abs(face.Area-.635*.5)<1e-5
+               and face.BoundBox.YLength<1e-5]
+        if len(flats)!=120:
+            raise ValueError(('Bearing count',i,len(flats)))
+        # Coincident bearing planes can round apart during FCStd serialization.
+        tips=header.common(Part.makeBox(4,40,5,App.Vector(x-2,api["MID"]-20,220)))
+        if len(tips.Solids)!=60:
+            raise ValueError("Missing pin tips")
+        pins=[g for g in tips.Faces if g.BoundBox.YLength<1e-5
+              and g.BoundBox.ZMin<223.4 and g.BoundBox.ZMax>223.9]
+        for f in flats:
+            faces=[g for g in pins if abs(g.CenterOfMass.x-f.CenterOfMass.x)<.1
+                   and abs(g.CenterOfMass.y-f.CenterOfMass.y)<1e-5]
+            area=sum(f.common(g).Area for g in faces)
+            if abs(area-.2032)>1e-5:
+                raise ValueError(('Bearing lost',i,f.CenterOfMass,area))
+        print('header',i,'insertion',depth,'bearing flats',len(flats),flush=True)
+    for k,(a,b) in enumerate(zip(before['UNO'].Solids,after['UNO'].Solids)):
+        if k not in (3,4) and (abs(a.Volume-b.Volume)>1e-5 or
+                              (a.CenterOfMass-b.CenterOfMass).Length>1e-5):
+            raise ValueError(('UNO component changed',k))
+    pads=after['J1Pads'].Solids
+    if len(pads)!=15:
+        raise ValueError('Camera conductor count')
+    for i,pad in enumerate(pads):
+        gap=after['J1SFW'].distToShape(pad)[0]
+        if gap>1e-6:
+            raise ValueError(('Camera conductor not engaged',i,gap))
+    print('Camera conductor contact count',len(pads),flush=True)
+
+
+def build():
+    source = Path(os.environ['P4_MODEL']).resolve()
+    folder = Path(os.environ['P4_OUT']).resolve()
+    target = folder/'Power55.FCStd'
+    if target.exists() or not folder.is_relative_to(Path(os.environ.get("DOMINO_HOME", Path.home() / ".domino")).expanduser().resolve()):
+        raise ValueError(target)
+    original = digest(source)
+    doc = App.openDocument(str(source))
+    before = geometry(doc)
+    print('INPUT',source,original,flush=True)
+    overlaps(before,False)
+    motor=Path('electronics/DominoP4/Power/Motor51/Motor51.kicad_pcb')
+    if doc.Motor51.PCBHash!=digest(motor):
+        raise ValueError('Motor51 stale')
+    for name in ('uno','sfw'):
+        script = Path('tools')/('p4_seated55_'+name+'.py')
+        print('Correction',script,digest(script),flush=True)
+        runpy.run_path(str(script))['fix'](doc)
+    doc.recompute()
+    doc.saveAs(str(target))
+    App.closeDocument(doc.Name)
+    doc=App.openDocument(str(target))
+    after=geometry(doc)
+    if before.keys()!=after.keys() or doc.Motor51.PCBHash!=digest(motor):
+        raise ValueError('Assembly inventory or board changed')
+    for name,shape in after.items():
+        old=before[name]
+        if name in ('UNO','J1SFW'):
+            if not shape.isValid() or shape.isNull():
+                raise ValueError(name)
+            continue
+        if (abs(old.Volume-shape.Volume)>1e-4 or len(old.Solids)!=len(shape.Solids)
+            or not old.Placement.isSame(shape.Placement,1e-6)):
+            raise ValueError(('Unrelated change',name))
+    overlaps(after,True)
+    engagement(before,after)
+    runpy.run_path('tools/p4_seated55_sfw.py')['verify'](doc)
+    if digest(source)!=original:
+        raise ValueError('Source changed')
+    print('PASS reopened P55',digest(target),len(after),'features',flush=True)
+    App.closeDocument(doc.Name)
+
+
+try:
+    build()
+except BaseException:
+    traceback.print_exc()
+    os._exit(1)

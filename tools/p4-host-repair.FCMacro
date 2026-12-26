@@ -1,0 +1,99 @@
+"""Move the Qwiic host connector with the UNO and wire it to the light sensor."""
+import FreeCAD as A, Part, os, math, traceback
+from pathlib import Path
+
+if os.environ.get('P4_BATCH') != '1':
+    raise RuntimeError('Run in an isolated FreeCAD process')
+V=A.Vector
+source=Path(os.environ['P4_SOURCE'])
+out=Path(os.environ['P4_OUT'])
+target=out/'host.FCStd'
+assert target.resolve()!=source.resolve()
+log=open(out/'host.log','w')
+
+def report(*args):
+    print(*args,file=log,flush=True)
+
+def sweep(points):
+    edges=[]
+    start=points[0]
+    radii=[]
+    for a,b,c in zip(points,points[1:],points[2:]):
+        u=(b-a).normalize()
+        v=(c-b).normalize()
+        half=u.getAngle(v)/2
+        trim=min(4*math.tan(half),.46*(a-b).Length,.46*(b-c).Length)
+        radius=trim/math.tan(half)
+        radii.append(radius)
+        first,last=b-u*trim,b+v*trim
+        center=first+(v-u*u.dot(v)).normalize()*radius
+        mid=center+(b-center).normalize()*radius
+        edges.extend([Part.makeLine(start,first),Part.Arc(first,mid,last).toShape()])
+        start=last
+    edges.append(Part.makeLine(start,points[-1]))
+    spine=Part.Wire(edges)
+    section=Part.Wire([Part.makeCircle(.35,points[0],points[1]-points[0])])
+    return spine.makePipeShell([section],True,False),spine.Length,min(radii)
+
+def build():
+    d=A.openDocument(str(source))
+    t=A.Placement(V(-32,51,251),A.Rotation(V(0,1,0),180))
+    assert abs(d.UNO.Shape.Solids[5].BoundBox.XMin-1.9178)<.5
+    for o in list(d.SensorHarness.Group):
+        if o.Name.startswith(('Base','Head')):
+            d.removeObject(o.Name)
+    changed=['HostSHR04V','HostSSH003','HostCopper']
+    for n in changed:
+        o=d.getObject(n)
+        o.Placement=t.multiply(o.Placement)
+    names=['Ground','V33','Data','Clock']
+    colors=[(.18,.2,.22),(.83,.17,.14),(.22,.49,.85),(.92,.67,.18)]
+    for i,name in enumerate(names):
+        q=i-1.5
+        pts=[V(1.5278,-3.644+q,217.5),V(-8,-3.644+q,217.5),
+             V(-19,-17+q,202),V(-50,-17+q,183),
+             V(-63.6-q,-17+q,183.08),V(-63.6-q,-43.89+q,183.08),V(-67.802,-43.89+q,183.08)]
+        s,length,r=sweep(pts)
+        obj=d.addObject('Part::Feature','Qwiic'+name)
+        obj.Shape=s
+        obj.Label='Qwiic 1 • '+name
+        obj.addProperty('App::PropertyLength','DevelopedLength','Harness').DevelopedLength=length
+        obj.addProperty('App::PropertyLength','MinimumRadius','Harness').MinimumRadius=r
+        d.SensorHarness.addObject(obj)
+        changed.append(obj.Name)
+        if A.GuiUp:obj.ViewObject.ShapeColor=colors[i]
+        report(name,length,r)
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(target))
+    errors=[]
+    for n in changed:
+        s=d.getObject(n).Shape
+        assert s.isValid() and len(s.Solids)==(4 if n in ('HostSSH003','HostCopper') else 1),n
+        for o in d.Objects:
+            if o.Name==n or o.TypeId!='Part::Feature' or not s.BoundBox.intersect(o.Shape.BoundBox):continue
+            hit=s.common(o.Shape)
+            if hit.Volume>.0001:
+                report('HIT',n,o.Name,hit.Volume,hit.BoundBox)
+                errors.append((n,o.Name))
+    for i,n in enumerate(names):
+        for key,socket in [('Host',d.UNO.Shape.Solids[5]),('LightIn',d.Light.Shape.Solids[9])]:
+            terminal=d.getObject(key+'SSH003').Shape.Solids[i]
+            copper=d.getObject(key+'Copper').Shape.Solids[i]
+            wire=d.getObject('Qwiic'+n).Shape
+            gaps=[a.distToShape(b)[0] for a,b in [(socket,terminal),(terminal,copper),(copper,wire)]]
+            report(key,n,gaps)
+            assert max(gaps)<.0001
+    assert not errors,errors
+    report('PASS sensor host',target)
+
+try:
+    build()
+except BaseException:
+    traceback.print_exc(file=log)
+    log.close()
+    if A.GuiUp:os._exit(1)
+    raise
+log.close()
+if A.GuiUp:os._exit(0)

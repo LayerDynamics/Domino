@@ -1,0 +1,43 @@
+"""Audit every product shape, including hidden parts and mating intersections."""
+import FreeCAD as App, os, hashlib, itertools, runpy, traceback
+from pathlib import Path
+
+def audit(log):
+    path=Path(os.environ['P4_MODEL'])
+    digest=hashlib.sha256(path.read_bytes()).hexdigest()
+    doc=App.openDocument(str(path))
+    parts=runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](doc)
+    if not parts:
+        raise ValueError('Empty static collision inventory')
+    checks=hits=invalid=0
+    def report(*args):print(*args,file=log,flush=True)
+    report(path,digest,len(parts))
+    for n,s in parts.items():
+        if not doc.getObject(n).Visibility:
+            report('HIDDEN',n,'included in static audit')
+        if s is None or s.isNull() or not s.isValid():
+            report('INVALID',n)
+            invalid+=1
+    if invalid:
+        raise ValueError(f'Cannot compute intersections with {invalid} invalid features')
+    boxes={n:s.optimalBoundingBox(False) for n,s in parts.items()}
+    for n,m in itertools.combinations(parts,2):
+        if not boxes[n].intersect(boxes[m]):continue
+        checks+=1
+        if checks%100==0:report('pairs',checks,n,m)
+        intersection=parts[n].common(parts[m])
+        v=sum(abs(s.Volume) for s in intersection.Solids)
+        if v>.001:
+            report('HIT',n,m,round(v,6))
+            hits+=1
+    if digest!=hashlib.sha256(path.read_bytes()).hexdigest():
+        raise ValueError('Assembly changed during static audit')
+    report('END',len(parts),'features',checks,'candidates',hits,'intersections',invalid,'invalid')
+    return int(bool(invalid or hits))
+
+with (Path(os.environ['P4_OUT'])/'static.log').open('w') as log:
+    try:rc=audit(log)
+    except BaseException:
+        traceback.print_exc(file=log)
+        rc=2
+os._exit(rc)

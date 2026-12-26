@@ -1,0 +1,78 @@
+"""Compare installed vision parts to pinned STEP and camera drawing dimensions."""
+import FreeCAD as App, Part, hashlib, csv
+from pathlib import Path
+root=Path.cwd()
+import os
+doc=App.openDocument(str(root/os.environ.get('P4_MODEL','mechanical/inputs/domino-p4-vision-j1.FCStd')))
+assets=root/'mechanical/stock/P4-vision'
+with (assets/'sources.csv').open() as stream:
+ hashes={r['file']:r['sha256'] for r in csv.DictReader(stream)}
+if os.path.basename(doc.FileName)=='domino-p4-vision-j1.FCStd' or os.getenv('REQUIRE_SFW')=='1':
+ assert doc.getObject('J1SFW'), 'missing SFW15R connector'
+print('Vision MODELS',doc.FileName,flush=True)
+def matches(a,b):
+ return len(a.Solids)==len(b.Solids)>0 and all(abs(x.Volume-y.Volume)<.001 and (x.CenterOfMass-y.CenterOfMass).Length<.001 for x,y in zip(a.Solids,b.Solids))
+for obj,file in [(doc.Light,'5378.step'),(doc.ToF,'5396.step')]:
+ path=assets/file
+ assert hashlib.sha256(path.read_bytes()).hexdigest()==hashes[file]
+ stock=Part.read(str(path))
+ stock.Placement=obj.Placement
+ assert matches(stock,obj.Shape)
+ # Equal volumes and centroids alone can conceal a changed cutout.
+ for original,saved in zip(stock.Solids,obj.Shape.Solids):
+  for kind,metric in [('Faces','Area'),('Edges','Length')]:
+   source,installed=getattr(original,kind),getattr(saved,kind)
+   assert len(source)==len(installed)
+   for left,right in zip(source,installed):
+    assert abs(getattr(left,metric)-getattr(right,metric))<.00001
+    assert (left.CenterOfMass-right.CenterOfMass).Length<.00001
+  assert len(original.Vertexes)==len(saved.Vertexes)
+  assert all((p.Point-q.Point).Length<.00001 for p,q in zip(original.Vertexes,saved.Vertexes))
+ print(file,'faces_checked=',len(stock.Faces),'edges_checked=',len(stock.Edges),flush=True)
+ stock.translate(App.Vector(1,0,0))
+ assert not matches(stock,obj.Shape)
+ print(file,'solids_checked='+str(len(stock.Solids)),'disconnected_control_mm=1',flush=True)
+pcb=doc.Camera.Shape.Solids[0]
+box=pcb.optimalBoundingBox(False)
+assert abs(box.XLength-25)<.001 and abs(box.ZLength-23.862)<.001
+holes=[f.Surface for f in pcb.Faces if isinstance(f.Surface,Part.Cylinder) and abs(f.Surface.Radius-1.1)<.001]
+assert len(holes)==4
+for x in (69.7,90.5):
+ for z in (197,209.4):
+  assert any(abs(c.Center.x-x)<.001 and abs(c.Center.z-z)<.001 for c in holes)
+print('camera_holes=4 width_mm=',box.XLength,'height_mm=',box.ZLength,flush=True)
+camera_files=[name for name in hashes if name.lower().endswith(('.step','.stp')) and name not in ('5378.step','5396.step')]
+print('additional_step_records='+str(len(camera_files)),'installed_camera_solids='+str(len(doc.Camera.Shape.Solids)),doc.Camera.Label,flush=True)
+if doc.getObject('J1SFW'):
+ sfw=doc.J1SFW
+ assert sfw.SourceSHA256=='9b4be06b50e70085899fa39d60934c8f3efc6262de0780635a9c0d57bc06444a'
+ b=sfw.Shape.optimalBoundingBox(False)
+ assert all(abs(x-y)<.001 for x,y in zip((b.XLength,b.YLength,b.ZLength),(20.8,2.71,6.5)))
+ if os.getenv('SFW_STEP'):
+  path=Path(os.environ['SFW_STEP'])
+  assert hashlib.sha256(path.read_bytes()).hexdigest()==sfw.SourceSHA256
+  raw=Part.read(str(path))
+  raw.Placement=App.Placement(App.Vector(97.3,-51.31875,189.01925),App.Rotation(App.Vector(-1,0,0),App.Vector(0,0,1),App.Vector(0,1,0),'XYZ'))
+  assert matches(raw,sfw.Shape)
+  assert len(raw.Vertexes)==len(sfw.Shape.Vertexes)
+  assert all((a.Point-b.Point).Length<.00001 for a,b in zip(raw.Vertexes,sfw.Shape.Vertexes))
+  print('SFW source vertices_checked=',len(raw.Vertexes),flush=True)
+ print(sfw.Label,b,flush=True)
+else:
+ # Amphenol drawing 10172241 sheets 1-2. Closed J1 clearance probe,
+ # anchored to estimated front edge. Excludes internal slot and contact geometry.
+ j=doc.Camera.Shape.Solids[2].optimalBoundingBox(False)
+ assert abs(j.Center.x-80)<.001
+ print('J1 modeled_width_mm=%.3f drawing_A_mm=20.9 width_delta_mm=%.3f'%(j.XLength,20.9-j.XLength),flush=True)
+ probe=Part.makeBox(20.9,2.75,6.5,App.Vector(80-10.45,j.YMin,j.ZMin))
+ hits=[]
+ for obj in doc.Objects:
+  if obj.TypeId!='Part::Feature' or obj in (doc.Camera,doc.CSIFlexLoop):continue
+  for solid in obj.Shape.Solids:
+   if probe.BoundBox.intersect(solid.BoundBox) and probe.common(solid).Volume>.0001:hits.append(obj.Name)
+ print('J1 external_probe_hits=',hits,flush=True)
+ assert not hits
+ if 'J1Reference' in doc.Camera.PropertiesList:
+  assert all(abs(actual-nominal)<.001 for actual,nominal in zip((j.XLength,j.YLength,j.ZLength),(20.9,2.75,6.5)))
+  print(doc.Camera.J1Reference,flush=True)
+print('Completed sensor STEP comparison and camera drawing inspection only',flush=True)

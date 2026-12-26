@@ -1,0 +1,56 @@
+import FreeCAD as A, Part, os, Mesh
+V=A.Vector
+target=os.path.abspath('mechanical/domino-p4-carrier.FCStd')
+def box(x,y,z,w,l,h):
+    return Part.makeBox(w,l,h,V(x,y,z))
+def pin(x,y,z,r,h):
+    return Part.makeCylinder(r,h,V(x,y,z))
+def overlap(a,b):
+    return sum(abs(s.Volume) for s in a.common(b).Solids)
+def check(a,b,label):
+    if a.BoundBox.intersect(b.BoundBox):
+        v=overlap(a,b)
+        if v>.001:raise ValueError((label,v))
+d=A.openDocument(target)
+parts=[o for o in d.Objects if o.TypeId=='Part::Feature']
+new=[o for o in parts if o.Name.startswith(('BoardM2','TrayM3','FrameM3','LidM3','LeftFrame','RightFrame','BoardTray','UNO'))]
+assert len(new)==18
+for i,o in enumerate(new):
+    for b in parts:
+        if b not in new[i:]:check(o.Shape,b.Shape,(o.Name,b.Name))
+# Clearance prism for the complete disconnected drawer and board screws.
+sweep=box(-194,-70.5,10,162.5,56.5,25.1)
+for o in parts:
+    if o.Name.startswith(('BoardM2','TrayM3','BoardTray','UNO')):continue
+    check(sweep,o.Shape,('withdrawal',o.Name))
+plug=box(-135,-39.1428,19.5,32.49,16,10)
+for o in parts:check(plug,o.Shape,('USB',o.Name))
+for x,y in [(-84,-46),(-49,-46)]+[(i,j) for i in (-82,82) for j in (-5,45)]:
+    # Validate full pan annulus under head and a straight driver approach.
+    ring=pin(x,y,6,2.85,4).cut(pin(x,y,6,1.71,4))
+    assert overlap(d.Pan.Shape,ring)>.999*ring.Volume,(x,y,'incomplete seat')
+    for o in parts:check(pin(x,y,-35,3,38.99),o.Shape,('tool',x,y,o.Name))
+for o in parts:
+    if o.Name.startswith(('BoardM2','BoardTray','UNO')):
+        b=o.Shape.optimalBoundingBox(False)
+        assert b.XMax<=-31.49 and b.YMin>=-70.51 and b.YMax<=-13.99 and b.ZMax<38.99
+print('USB plug envelope and driver paths clear',flush=True)
+assert overlap(sweep,box(-105,-45,15,2,6,6))>1
+print('Rejected blocked exit',flush=True)
+
+assert len(d.UNO.Shape.Solids)==128
+for pose in ['sleep','look']:
+    other=A.openDocument(os.path.abspath('mechanical/domino-p4-'+pose+'.FCStd'))
+    for b in other.Objects:
+        if b.TypeId!='Part::Feature' or b.Name in ('UNO','BoardTray','Wrap','Pan'): continue
+        for o in new: check(o.Shape,b.Shape,(pose,o.Name,b.Name))
+    print(pose,'clear',flush=True)
+    A.closeDocument(other.Name)
+for name in ['Pan','BoardTray','LeftFrame','RightFrame','Wrap']:
+    a=getattr(d,name).Shape
+    m=Mesh.Mesh(os.path.abspath('mechanical/p4-carrier/'+name+'.stl'))
+    assert a.isValid() and len(a.Solids)==1 and m.isSolid() and m.countComponents()==1
+    assert abs(abs(m.Volume)/a.Volume-1)<.01
+print(f"UNO_solids={len(d.UNO.Shape.Solids)} frame_parts={len(new)} withdrawal_mm={sweep.BoundBox.XLength-d.BoardTray.Shape.optimalBoundingBox(False).XLength:.3f}",flush=True)
+print('PASS UNO frame clear',target,flush=True)
+A.closeDocument(d.Name)

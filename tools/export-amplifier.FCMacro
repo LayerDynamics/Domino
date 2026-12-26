@@ -1,0 +1,26 @@
+"""Export amplifier pair and changed printed parts from the saved upright assembly."""
+from pathlib import Path
+import os,FreeCAD as A,Part,MeshPart,Mesh
+root=Path('mechanical').resolve()
+out=Path(os.environ.get('P4_OUT',root/'p4-amplifier'))
+out.mkdir(parents=True,exist_ok=True)
+d=A.openDocument(str(root/'domino-p4-amplifier.FCStd'))
+for name in ['AmpBaseCap','AmpHeadCap','Wrap','Bonnet','MediaCombFront','MediaCombRear']:
+    s=d.getObject(name).Shape.copy()
+    assert s.isValid() and len(s.Solids)==1
+    if name.endswith('Cap'):
+        s.rotate(A.Vector(),A.Vector(1,0,0),90)
+    b=s.optimalBoundingBox(False)
+    s.translate(A.Vector(-b.XMin,-b.YMin,-b.ZMin))
+    file=str(out/(name+'.stl'))
+    mesh=MeshPart.meshFromShape(Shape=s,LinearDeflection=.035,AngularDeflection=.15,Relative=False)
+    mesh.write(file)
+    m=Mesh.Mesh(file)
+    print('PRINT',name,m.isSolid(),m.countComponents(),m.BoundBox,flush=True)
+    assert m.isSolid() and m.countComponents()==1
+file=str(out/'J505-J13-J205.step')
+Part.export(d.AmplifierHarness.Group+[d.PowerBoard,d.HeadBoard],file)
+s=Part.read(file)
+assert len(s.Solids)==sum(len(o.Shape.Solids) for o in d.AmplifierHarness.Group)+16
+print('EXPORT solids',len(s.Solids),'valid',s.isValid(),flush=True)
+A.closeDocument(d.Name)

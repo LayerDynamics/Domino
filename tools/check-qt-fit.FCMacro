@@ -1,0 +1,65 @@
+import FreeCAD as A,os,Part
+d=A.openDocument(os.environ.get('QT_TARGET',os.path.abspath('mechanical/inputs/domino-p4-vision-j1.FCStd')))
+g=d.SensorHarness.Group
+stock=[o for o in d.Objects if o.TypeId=='Part::Feature' and o not in g]
+cache={}
+hits=[]
+for i,o in enumerate(g):
+ sh=o.Shape
+ assert sh.isValid(),o.Name
+ bb=sh.optimalBoundingBox(False)
+ for t in g[:i]+stock:
+  if not bb.intersect(t.Shape.BoundBox):continue
+  if t.Name not in cache:cache[t.Name]=[(s,s.optimalBoundingBox(False)) for s in t.Shape.Solids]
+  for b,box in cache[t.Name]:
+   if not bb.intersect(box):continue
+   for a in sh.Solids:
+    if not a.BoundBox.intersect(box):continue
+    c=a.common(b)
+    if c.Volume>.0001:
+     hits.append((o.Name,t.Name))
+     print('HIT',o.Name,t.Name,round(c.Volume,3),*[round(x,2) for x in c.optimalBoundingBox(False).Center],flush=True)
+ print('DONE',o.Name,flush=True)
+print('QT collisions=',len(hits),flush=True)
+assert not hits
+def touch(a,b):
+ gap=a.distToShape(b)[0]
+ assert gap<.0001,gap
+def shape(n):return d.getObject(n).Shape
+for key,board,idx,tag in [('Host',d.UNO,5,'Base'),('LightIn',d.Light,9,'Head'),('LightOut',d.Light,8,'Link'),('RangeIn',d.ToF,26,'Link')]:
+ socket=board.Shape.Solids[idx]
+ terms=shape(key+'SSH003').Solids
+ assert len(terms)==4
+ for i,n in enumerate(['Ground','V33','Data','Clock']):
+  copper=shape(key+'Copper').Solids[i]
+  line=shape(tag+('' if tag=='Link' else 'Feed')+n)
+  touch(terms[i],socket)
+  touch(terms[i],copper)
+  touch(copper,line)
+  touch(line,shape(tag+'TPUComb'))
+  if tag!='Link':
+   tin=shape(tag+'Tin'+n)
+   joint=shape(tag+'Joint'+n)
+   touch(line,tin)
+   touch(tin,joint)
+   touch(joint,shape(tag+'Pads5413').Solids[[3,5,4,6][i]])
+  print('JOIN',key,n,line.Volume,flush=True)
+ if tag!='Link':
+  touch(shape(tag+'JointReturn'),shape(tag+'Pads5413').Solids[7])
+  for n in ['Ground','Return']:touch(shape(tag+'Joint'+n),shape(tag+'GroundBridge'))
+  touch(shape(tag+'TPUComb'),shape(tag+'Dock'))
+touch(d.LinkTPUComb.Shape,d.Bonnet.Shape)
+loose=d.LightOutSSH003.Shape.copy()
+loose.translate(A.Vector(-6,0,0))
+gap=loose.distToShape(d.Light.Shape.Solids[8])[0]
+assert gap>1
+# Check the housing-only removal corridor with the wire released from the comb.
+for key,sign in [('LightOut',-1),('RangeIn',-1),('LightIn',1),('Host',1)]:
+ for step in range(1,17):
+  housing=shape(key+'SHR04V').copy()
+  housing.translate(A.Vector(.2*step*sign,0,0))
+  for part in [d.Bonnet,d.Cassette]:
+   if housing.BoundBox.intersect(part.Shape.BoundBox):
+    assert housing.common(part.Shape).Volume<.0001,(key,step,part.Name)
+ print('WITHDRAW',key,'samples=16 stroke_mm=3.2 shell_hits=0',flush=True)
+print('QT cables_checked=3 contact_positions=16 disconnected_gap_mm=',gap,flush=True)

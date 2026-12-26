@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340">
+<rect width="800" height="340" fill="#17272d"/>
+<g font-family="monospace" fill="#eae6d8" text-anchor="middle">
+<text x="400" y="24">DOMINO 03 / NECK STUDY · mm · front →</text>
+<g transform="translate(95 280)">
+<path d="M-63 0V-96H-46V-82H46V-96H63V0Z" fill="#435455"/>
+<path d="M-46 -96H46" stroke="#cfd6c4" stroke-dasharray="3 3"/>
+<g transform="translate(0 -135) rotate(0)">
+<rect x="-43" y="-51" width="86" height="102" rx="11" fill-opacity=".75"/>
+<path d="M38 -44.74v89.48" stroke="#72fed3" stroke-width="5"/></g>
+<path d="M34 -68L-33.54536018933507 -75.85011572481505L0 -135" stroke="#ffab72" stroke-width="5" fill="none"/>
+<circle cx="-33.54536018933507" cy="-75.85011572481505" r="8" fill="#ffab72"/>
+<circle cx="34" cy="-68" r="4"/>
+<circle cx="0" cy="-135" r="4"/>
+<text y="28">Sleep · 186</text></g>
+<g transform="translate(295 280)">
+<path d="M-63 0V-96H-46V-82H46V-96H63V0Z" fill="#435455"/>
+<path d="M-46 -96H46" stroke="#cfd6c4" stroke-dasharray="3 3"/>
+<g transform="translate(0 -164) rotate(0)">
+<rect x="-43" y="-51" width="86" height="102" rx="11" fill-opacity=".75"/>
+<path d="M38 -44.74v89.48" stroke="#72fed3" stroke-width="5"/></g>
+<path d="M34 -68L-25.481020466607234 -100.9546385847433L0 -164" stroke="#ffab72" stroke-width="5" fill="none"/>
+<circle cx="-25.481020466607234" cy="-100.9546385847433" r="8" fill="#ffab72"/>
+<circle cx="34" cy="-68" r="4"/>
+<circle cx="0" cy="-164" r="4"/>
+<text y="28">Idle · 215</text></g>
+<g transform="translate(495 280)">
+<path d="M-63 0V-96H-46V-82H46V-96H63V0Z" fill="#435455"/>
+<path d="M-46 -96H46" stroke="#cfd6c4" stroke-dasharray="3 3"/>
+<g transform="translate(18 -181) rotate(-15)">
+<rect x="-43" y="-51" width="86" height="102" rx="11" fill-opacity=".75"/>
+<path d="M38 -44.74v89.48" stroke="#72fed3" stroke-width="5"/></g>
+<path d="M34 -68L-10.617858255039721 -119.31517051256074L18 -181" stroke="#ffab72" stroke-width="5" fill="none"/>
+<circle cx="-10.617858255039721" cy="-119.31517051256074" r="8" fill="#ffab72"/>
+<circle cx="34" cy="-68" r="4"/>
+<circle cx="18" cy="-181" r="4"/>
+<text y="28">Attend · 241</text></g>
+<g transform="translate(695 280)">
+<path d="M-63 0V-96H-46V-82H46V-96H63V0Z" fill="#435455"/>
+<path d="M-46 -96H46" stroke="#cfd6c4" stroke-dasharray="3 3"/>
+<g transform="translate(0 -194) rotate(0)">
+<rect x="-43" y="-51" width="86" height="102" rx="11" fill-opacity=".75"/>
+<path d="M38 -44.74v89.48" stroke="#72fed3" stroke-width="5"/></g>
+<path d="M34 -68L-1.4704834798987108 -126.01590128320194L0 -194" stroke="#ffab72" stroke-width="5" fill="none"/>
+<circle cx="-1.4704834798987108" cy="-126.01590128320194" r="8" fill="#ffab72"/>
+<circle cx="34" cy="-68" r="4"/>
+<circle cx="0" cy="-194" r="4"/>
+<text y="28">Stretch · 245</text></g>
+</g></svg>

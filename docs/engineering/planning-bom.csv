@@ -1,0 +1,31 @@
+ID,Assembly,Build,Planning qty,Source status,Selection or inspection
+B01,Arduino UNO Q,P0-Q,1,Owned,Record board revision and recovery
+B02,Raspberry Pi,P0-M,1,Owned family,Identify model and available ports
+B03,ESP32 development board,P0-M,1,Owned family,Identify exact radio and RAM
+B04,Nano or other development MCU,P0-M,1,Owned family,Verify signal levels before linking
+B05,5 inch touchscreen,P1,1,Waveshare 5inch HDMI LCD (H) V4,Local HDMI and USB inside head. See DMO-23
+B06,Autofocus RGB camera,P1,1,Raspberry Pi Camera Module 3 Standard SC0872,Standard-Mini CSI 15 to 22 pin
+B07,Microphone pair,P1,2,Adafruit 6049 ICS-43434,Separate L and R slots on shared I2S
+B08,Speaker pair,P1,2,Adafruit 3923 8 ohm 1 W,Limit output and verify acoustic gasket
+B09,Tilt actuator and feedback,M1,1,Check inventory,Size from moving mass and lever arm
+B10,Driver and harness,M1,1 set,Check inventory,Match current and logic levels
+B11,Corded supply and protection,All,Per build,Check inventory,Size from rail budget
+B12,Printed enclosure and tray,Reference,1 set,Material available,DMO-19 R4 STEP check retention and access on unpowered print
+B13,Neck joints stops and supports,Reference,Per kinematics,R5 keyed lift and ball joint study,DMO-20 verify retention and loaded travel
+B14,Controls and removable carriers,Reference,1 set,Design study,Check interchange and direct access
+B15,802.15.4 radio hardware,P0-Q hub,Per radio design,Check inventory,Verify concurrent network roles
+B16,Domino Control,Official,1,Custom design,Independent MCU tests
+B17,Domino System,Official,1,Custom design,Standalone OS and recovery
+B18,AI compute,Optional,1,Open,Compare with local host
+B19,Robotics carrier and backplane,Optional,Per configuration,Custom design,Check access and shared supply isolation
+B20,Battery power expansion,Optional,1 set,Separate qualification,Review pack and enclosure
+B21,Fasteners bearings inserts and wiring,Reference,Per drawings,Check inventory,Select after clearance study
+B22,Switch LED resistor and jumpers,Bench,1 set,Check inventory,Verify values against selected pins
+B23,Stereo amplifier,P1,1,Adafruit 6513 dual MAX98357A,Measure output into load before fitting speakers
+B24,Ambient light,P1,1,Adafruit 5378 right angle VEML7700,Check for display leakage
+B25,Proximity,P1,1,Adafruit 5396 VL53L4CD,Confirm optical field with actual board
+B26,Removable head controller,P1,1,Raspberry Pi 5 2GB,Verify head thermal and power margins
+B27,Head regulator,P1,1,Pololu 2866 D24V90F5,Check 24 V derating and separate protected power distribution
+B28,Neck power pair,P1,2 conductors,Adafruit 6179 20 AWG silicone split from ribbon,Confirm bend rating and cycle life
+B29,Camera cable,P1,1,Raspberry Pi Standard-Mini 200 mm,Confirm FFC folding and service loop
+B30,Display harness,P1,1 set,Micro HDMI to HDMI and USB A to micro B,Confirm overmolds before selecting leads

@@ -1,0 +1,139 @@
+"""Stage the current populated chassis in its assembled and service configurations."""
+import json
+import os
+from pathlib import Path
+import runpy
+import traceback
+
+import FreeCAD as A
+import Part
+
+V = A.Vector
+
+# Construction dimensions for the installed acoustic supports.
+def make_speaker_cradle(side):
+    """Build flat-printable speaker cradle bridging Bonnet inner wall (X=+-98)
+    to OvalL/OvalR outer face (X=+-96.2) with perimeter retention walls and rear lips.
+    side = -1 for OvalL, +1 for OvalR.
+    Oval bbox: X[89.70, 96.20], Y[-15.95, 3.95], Z[182.20, 214.70].
+    Bottom wall stops at Z=181.20 to preserve clearance over CSIFlexLoop (ZMax=181.10).
+    """
+    y0, y1 = -15.95, 3.95
+    z0, z1 = 182.20, 214.70
+    wall = 2.0
+    bot_wall = 1.0  # Z=181.20 > CSIFlexLoop ZMax=181.10
+    # Outer acoustic bezel flange bridging Bonnet inner wall (98.0) to speaker face (96.2)
+    x_outer = -98.0 if side < 0 else 96.2
+    flange = Part.makeBox(1.8, (y1 - y0) + 2 * wall, (z1 - z0) + wall + bot_wall,
+                          V(x_outer, y0 - wall, z0 - bot_wall))
+    # Centered acoustic window so Bonnet side grille slots stay unobstructed
+    aperture = Part.makeBox(2.4, 15.0, 26.5, V(x_outer - 0.3, -13.5, 185.2))
+    flange = flange.cut(aperture)
+
+    # Perimeter retention sleeve around speaker body (X from 89.7 to 96.2)
+    # On right side, keep X >= 90.5 on bottom wall (Z<185) to clear CSIFlexLoop at X<=90.0
+    x_body = -96.2 if side < 0 else 89.7
+    outer_box = Part.makeBox(6.5, (y1 - y0) + 2 * wall, (z1 - z0) + wall + bot_wall,
+                             V(x_body, y0 - wall, z0 - bot_wall))
+    inner_cut = Part.makeBox(6.6, (y1 - y0), (z1 - z0),
+                             V(x_body - 0.05, y0, z0))
+    sleeve = outer_box.cut(inner_cut)
+    if side > 0:
+        csi_clear = Part.makeBox(1.0, (y1 - y0) + 2 * wall + 1.0, 6.0,
+                                 V(89.5, y0 - wall - 0.5, z0 - bot_wall - 0.5))
+        sleeve = sleeve.cut(csi_clear)
+
+    # Top and front/rear side retention lips at X=+-89.7 (Z >= 187.0 clears CSIFlexLoop bend)
+    x_lip = -89.7 if side < 0 else 88.2
+    lip_top = Part.makeBox(1.5, (y1 - y0) + 2 * wall, wall + 1.5,
+                           V(x_lip, y0 - wall, z1 - 1.5))
+    lip_front = Part.makeBox(1.5, wall + 1.5, (z1 - 187.0),
+                             V(x_lip, y0 - wall, 187.0))
+    lip_rear = Part.makeBox(1.5, wall + 1.5, (z1 - 187.0),
+                            V(x_lip, y1 - 1.5, 187.0))
+
+    shape = flange.fuse(sleeve).fuse(lip_top).fuse(lip_front).fuse(lip_rear).removeSplitter()
+    return shape
+
+
+def make_amplifier_mount(bonnet):
+    """Seat Amplifier (X[-50.0,-24.6], Y[2.45,14.35], Z[155.0,174.05])
+    onto Bonnet inner floor (Z=147.0) with side locating rails."""
+    pedestal = Part.makeBox(25.4, 11.9, 8.0, V(-50.0, 2.45, 147.0))
+    rail_l = Part.makeBox(1.8, 11.9, 11.0, V(-51.8, 2.45, 147.0))
+    rail_r = Part.makeBox(1.8, 11.9, 11.0, V(-24.6, 2.45, 147.0))
+    raw = pedestal.fuse(rail_l).fuse(rail_r)
+    return raw.cut(bonnet).removeSplitter()
+
+
+def make_mic_bracket(side):
+    """Seat MicL/MicR (X[+-40.75,+-57.25], Y[-27.07,-24.47], Z[228.3,241.0])
+    to Bonnet inner roof (Z=247.0) with rear backing tab."""
+    x0 = -57.26 if side < 0 else 40.74
+    w = 16.51
+    stem = Part.makeBox(w, 2.6, 6.0, V(x0, -27.07, 241.0))
+    back = Part.makeBox(w, 1.8, 11.0, V(x0, -24.47, 236.0))
+    return stem.fuse(back).removeSplitter()
+
+
+def build():
+    stage = Path(os.environ['P4_OUT']).resolve()
+    if not stage.is_relative_to(Path(os.environ.get("DOMINO_HOME", Path.home() / ".domino")).expanduser().resolve()) or os.getenv('P4_BATCH') != '1':
+        raise ValueError('Use build-p4-chassis.sh with a fresh staging directory')
+    api = runpy.run_path(str(Path(__file__).with_name('p4-board-inventory.py')))
+    folder = stage/'installed'
+    initial = json.loads((folder/'inputs.json').read_text())
+    if api['sources']() != initial:
+        raise ValueError('Installed inventory is stale')
+    config = json.loads(api['MANIFEST'].read_text())
+    rows = config['installed']
+    if len(rows) != 12 or not {'HeadAKeyed', 'Panel51'} <= {Path(p).name for p in rows}:
+        raise ValueError('Expected current keyed audio and protected display boards')
+    closed, opened = stage/'closed.FCStd', stage/'open.FCStd'
+    if closed.exists() or opened.exists():
+        raise FileExistsError('Refusing to overwrite staged models')
+    doc = A.openDocument(str(api['MODEL']))
+    originals = {o.Name for o in doc.Objects}
+    shell = {o.Name for o in doc.OuterShell.Group}
+    if not {'ShellRearPanel','ShellFrontCowl','ShellTopDeckLeft','ShellTopDeckRight',
+            'ShellLeftSide','ShellRightSide'} <= shell or any(not n.startswith('Shell') for n in shell):
+        raise ValueError('Unexpected enclosure group')
+    boards = {}
+    for path, (target, xyz, ypr) in rows.items():
+        name = Path(path).name
+        fresh = Part.read(str(folder/(name+'.step')))
+        if name == 'Motor51':
+            fresh = api['normalize_motor'](fresh, folder, Part)
+        fresh.Placement = A.Placement(V(*xyz), A.Rotation(*ypr))
+        obj = doc.getObject(target)
+        api['compare'](fresh, obj.Shape)
+        obj.Shape = fresh
+        boards[target] = fresh
+    for filename, expected in ((closed, originals), (opened, originals-shell-{'OuterShell'})):
+        if filename == opened:
+            for name in sorted(shell):
+                doc.removeObject(name)
+            doc.removeObject('OuterShell')
+        doc.recompute()
+        doc.saveAs(str(filename))
+        A.closeDocument(doc.Name)
+        doc = A.openDocument(str(filename))
+        if {o.Name for o in doc.Objects} != expected:
+            raise ValueError(f'Unexpected component change on reopening {filename}')
+        for target, fresh in boards.items():
+            obj = doc.getObject(target)
+            if not obj.Visibility:
+                raise ValueError(f'Hidden installed board {target}')
+            api['compare'](fresh, obj.Shape)
+        print('Reopened', filename, len(expected), 'objects', len(boards), 'boards', flush=True)
+    A.closeDocument(doc.Name)
+    if api['sources']() != initial:
+        raise ValueError('Inputs changed while building')
+    print('PASS reopened current chassis', initial[str(api['MODEL'].relative_to(api['ROOT']))], flush=True)
+
+
+try:
+    build()
+except BaseException:
+    traceback.print_exc()
+    os._exit(1)

@@ -1,0 +1,228 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Domino · Desk companion</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#192123;color:#fff6de;font:16px system-ui}
+main{width:min(90vw,550px);padding:28px 0}header,footer,form{display:flex;align-items:center;justify-content:space-between;gap:10px}
+b{font-size:28px;letter-spacing:-1px}small,footer{font:12px monospace;letter-spacing:1px}
+section{background:#eee2c7;border-radius:50px;margin:35px auto 28px;padding:22px;box-shadow:0 10px #aa9c81,0 25px 50px #0005}
+#glass{border-radius:36px;box-shadow:inset 0 0 0 8px #373f3c,inset 0 0 45px black;background:repeating-linear-gradient(#112624 0 2px,#0f201e 2px 4px);aspect-ratio:5/3;display:grid;place-items:center}
+#eyes{display:flex;width:55%;justify-content:space-between;transition:transform .18s ease-out}
+i{width:29%;aspect-ratio:4/5;background:#97ffd5;clip-path:polygon(20% 0,80% 0,80% 10%,90% 10%,90% 20%,100% 20%,100% 80%,90% 80%,90% 90%,80% 90%,80% 100%,20% 100%,20% 90%,10% 90%,10% 80%,0 80%,0 20%,10% 20%,10% 10%,20% 10%);animation:blink 5s infinite}
+@keyframes blink{0%,92%,96%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
+footer{color:#433f33;margin:17px 10px 0}em{width:25px;height:25px;background:#e97e41;border-radius:50%;box-shadow:0 3px #9d4826}
+input,button{border:0;border-radius:12px;padding:15px;font:inherit}input{min-width:0;flex:1;background:#303b3c;color:white}button{background:#ffab72;color:#261c12;font-weight:bold;cursor:pointer}button:disabled{opacity:.5}p{color:#a1dfc6;min-height:2.5em}
+@media(prefers-reduced-motion:reduce){i{animation:none}#eyes{transition:none}}
+#state{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#a6f1d1;font-size:14px}
+#quiet{background:#354547;color:#eee2c7;font-size:13px;padding:10px}
+section{transform-origin:50% 100%;transition:transform .4s ease}
+#eyes[data-mood=resting] i{height:12px;align-self:center;animation:none}
+#eyes[data-mood=playful] i:last-child{scale:1 .7}
+@media(prefers-reduced-motion:reduce){section{transition:none}}
+
+aside{margin-top:20px;padding:17px;background:#233033;border-radius:18px}
+aside header{font-weight:bold}#stage{color:#ffb586}
+aside p{margin:9px 0;min-height:0;font-size:14px;line-height:1.45}
+#choices div{display:flex;gap:6px;align-items:center;padding:7px 0;border-top:1px solid #45504f}
+#choices label{flex:1;font-size:14px}
+aside button{font-size:13px;padding:9px;background:#37494a;color:#fff6de}
+aside button:hover{color:#192123;background:#93efc6}
+aside button:disabled{cursor:wait}
+#feedback{color:#ffd2ae}details{font-size:14px;margin-top:14px}
+summary{cursor:pointer}ul{list-style:none;padding:0;line-height:1.6}
+#forget{color:#ffc196;background:transparent;padding:4px}
+
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:18px 0 12px}
+nav button{font:inherit;font-size:13px;background:#283436;color:#f3e8cd;padding:10px 2px;border:1px solid #485553;border-radius:9px}
+nav button[aria-pressed=true]{background:#97ffd5;color:#102923}
+#quick{display:flex;gap:12px;flex-wrap:wrap}
+#quick a{font-size:13px;color:#97ffd5}
+#panel{min-height:420px}#panel p{line-height:1.6;height:auto}
+dl{display:grid;grid-template-columns:1fr auto;gap:14px}dd{color:#ffbb83;margin:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;background:#101d1c;color:#97ffd5;border-radius:10px}
+@media(max-width:450px){nav{grid-template-columns:repeat(2,1fr)}dl{grid-template-columns:1fr}dd{margin-bottom:8px}}
+
+#tabs,#actions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+#tabs button,#actions button{padding:10px 12px;font-size:14px}
+#tabs button{color:#c8dcd3;background:#314143}
+#tabs button[aria-pressed=true]{background:#eee2c7;color:#192123}
+#work{padding:18px;border:1px solid #496060;background:#202d30;border-radius:22px}
+#work h2{margin:6px 0}#work small{color:#ffc396}#work p{margin:8px 0 16px;font-size:14px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:12px;margin-bottom:20px}
+.fields label{font-size:13px;color:#ddd5bd}
+.fields input,select,textarea{display:block;width:100%;padding:11px;margin-top:5px;border:none;border-radius:9px;background:#334446;color:white;font-size:16px}
+.fields label:has(textarea){grid-column:1/-1}textarea{min-height:72px}
+#work canvas{width:100%;background:#132222;border-radius:10px}
+output{display:block;overflow-wrap:anywhere;color:#9bf0d4;margin:12px 0}
+output[data-status=error]{color:#ffac98}
+#telemetry{max-height:370px;overflow:auto}
+
+#readings,#pinboard{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
+#readings div,#pinboard div{border-radius:10px;background:#142123;padding:10px}
+#readings strong,#pinboard strong{display:block;margin-top:5px;font:16px monospace;color:#aff8da}
+#pinboard{grid-template-columns:repeat(8,1fr);gap:3px}
+#pinboard div{padding:6px;text-align:center}#pinboard .used{background:#40534f}
+#pinboard small{font-size:10px}#work details{padding:11px 0;border-top:1px solid #405253}
+#work details[open] summary{margin-bottom:10px}#joblist div{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#manager{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#work details button,#joblist button{padding:9px 11px;margin:2px;font-size:14px}
+#work input[type=file]{max-width:100%}
+#notes,#result{white-space:pre-wrap}#index{width:6em}
+@media(max-width:440px){#pinboard{grid-template-columns:repeat(4,1fr)}#readings{grid-template-columns:1fr 1fr}}
+</style>
+<main><header><b>domino</b><small>UNO Q / 07</small></header>
+<nav aria-label="Domino"></nav><div id="panel" hidden></div><div id="desk"><div id="quick"></div>
+<section><div id=glass><div id=eyes><i></i><i></i></div></div><footer>DESK COMPANION <em></em></footer></section>
+<form><input aria-label="Quiet command" value="Domino, look at me" maxlength=80><button>Send</button></form>
+<p role=status>Simulated neck · Physical neck not configured</p>
+<label><input id="virtual-neck" type="checkbox" checked> Simulate neck response</label>
+<details id="gaze-details"><summary>Quiet gaze trace</summary><pre id="gaze-log"></pre><button id="retry-gaze" disabled>Retry same request</button></details>
+<small id=reaction></small><div id=state><span id=mood>Connecting…</span><span id=visits></span><span id=energy></span></div>
+<footer style="margin:16px 0;color:#eee2c7"><span id=idle></span><button id=quiet disabled>Quiet mode</button></footer>
+<aside hidden><header>Onboard memory <small id=stage></small></header>
+<p id=runtime></p><p id=history></p><p id=pattern></p>
+<p>Shape my idle expressions. Changes affect future choices.</p>
+<details id="outlook"><summary>How I choose an idle expression</summary>
+<p id="rest-rule"></p>
+<table><thead><tr><th>Expression</th><th>Innate</th><th>With experience</th></tr></thead><tbody id="probabilities"></tbody></table>
+<p>Innate uses the original traits alone. Experience includes your feedback, visits, recent greetings and distinct silhouettes. These odds apply when I have energy to choose.</p></details>
+<label>Desktop eye color <input id="tint" type=color value="#97ffd5"></label>
+ <label>Blink period (seconds) <input id="period" type=range min=2 max=12 step=1 value=5></label>
+ <div id=choices></div><p id=feedback aria-live=polite></p>
+<details id="idle-history"><summary>Autonomous choices</summary><ol id="decisions"></ol></details>
+<details><summary>Recent memories</summary><ul id=events></ul>
+<button id=forget>Clear learned preferences and history</button></details></aside>
+<details><summary>Notebook · saved on NOTE_TARGET and used in model replies</summary><input id="note" aria-label="Memory"><div id="notebar"></div><pre id="notes"></pre></details>
+<label><input type="checkbox" id="voice"> Speak local replies</label><button id="silence" onclick="stopAudio()">Stop speech</button>
+</div></main>
+<script>
+const el=s=>document.querySelector(s),form=el('form'),eyes=el('#eyes'),log=el('p'),btn=el('form button'),quiet=el('#quiet');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let busy=false, muted=false, version=0;
+const names={calm:'Quiet gaze',curious:'Looking around',playful:'Winking'};
+for(const [key,name] of Object.entries(names)){
+ const row=document.createElement('div'),label=document.createElement('label');
+ label.id=key;row.append(label);
+ for(const sign of ['less','more']){
+  const b=document.createElement('button');
+  b.textContent=sign==='less'?'Less':'More';
+  b.setAttribute('aria-label',b.textContent+' '+name.toLowerCase());
+  b.onclick=()=>send(sign+'-'+key);row.append(b);
+ }
+ el('#choices').append(row);
+}
+el('#forget').onclick=()=>{
+ if(confirm('Clear the learned preferences, visit history and recent memories on the UNO Q? Innate traits, energy and lifetime greeting count will remain.'))send('forget-learning');
+};
+function showMemory(s){
+ const m=s.profile;el('aside').hidden=!m;if(!m)return;
+ el('#stage').textContent=m.stage;
+ const odds=el('#probabilities');odds.replaceChildren();
+ const raw={calm:100-s.curiosity,curious:s.curiosity,playful:5};
+ const total=Object.values(m.weights).reduce((a,b)=>a+b,0);
+ const resting=s.energy<25||(s.mood==='resting'&&s.energy<65);
+ el('#rest-rule').textContent=resting?'Rest comes first at my current energy.':'At my current energy I can choose an expression.';
+ for(const key of Object.keys(raw)){
+ const row=node('tr',odds);node('th',row,key);
+ node('td',row,(100*raw[key]/105).toFixed(1)+'%');
+ node('td',row,(100*m.weights[key]/total).toFixed(1)+'%')
+ }
+ el('#runtime').textContent=s.core==='domino-native-0.7'?'Native core · Rust / C++':'Core version unknown';
+ el('#history').textContent='Curiosity '+s.curiosity+' · Sociability '+s.sociability+' · Visits '+m.encounters;
+ el('#pattern').textContent=m.familiar?'A familiar time to see you · '+m.matching_days+' earlier days':'Learning when you visit · '+m.matching_days+' of 3 prior days in this time window';
+ for(const key of Object.keys(names)){
+  const n=m.preferences[key];el('#'+key).textContent=names[key]+'  '+(n>0?'+':'')+n;
+ }
+ if(s.result)el('#feedback').textContent=({saved:'Remembered on the UNO Q.',cooldown:'Wait 30 seconds between changes to this expression.',limit:'Already at the limit.',cleared:'Learning history cleared.'})[s.result];
+ const decisions=el('#decisions');decisions.replaceChildren();
+ for(const [time,,text] of [...(s.decisions||[])].reverse())node('li',decisions,new Date(time*1000).toLocaleString()+' · '+text);
+ if(!decisions.children.length)decisions.textContent='Waiting for an autonomous choice.';
+ el('#events').replaceChildren();
+ for(const [time,kind,detail] of [...m.episodes].reverse()){
+  const item=document.createElement('li');
+  const desc=kind==='shape'?'New silhouette · '+detail:kind==='met'?'A greeting':kind==='energy'?'Mood · '+detail:'Feedback · '+detail.replace('-',' ');
+  item.textContent=new Date(time*1000).toLocaleString()+' · '+desc;
+  el('#events').append(item);
+ }
+ if(!m.episodes.length)el('#events').textContent='No recent memories yet.';
+}
+async function update(action){
+ const ticket=++version;
+ try{
+  const r=await fetch('/'+action,{method:'POST',headers:{'X-Domino':'ACTION_TOKEN'}});
+  const s=await r.json();
+  if(ticket!==version)return;
+  if(s.offline||s.version!==1)throw Error();
+  showMemory(s);eyes.dataset.mood=s.mood;
+  el('#mood').textContent='Mood · '+s.mood;
+  el('#visits').textContent='Greetings · '+s.greetings;
+  el('#energy').textContent='Energy · '+s.energy+'%';
+  el('#idle').textContent='Idle · '+s.idle_events+'  /  Matrix · '+(s.face===null?'starting':s.quiet?'dark':'on');
+  muted=s.quiet;quiet.textContent=muted?'Show matrix eyes':'Hide idle eyes';
+  quiet.disabled=false;
+  if(action==='greet')log.textContent=s.accepted?'Matrix greeting acknowledged · Desktop tilt only':'No LED acknowledgment';
+ }catch{
+  if(ticket!==version)return;
+  el('aside').hidden=true;el('#mood').textContent='Board offline';quiet.disabled=true;
+  for(const id of ['#visits','#energy','#idle'])el(id).textContent='';
+  if(action==='greet')log.textContent='No acknowledgment · Check USB';
+ }
+}
+async function send(action){
+ if(busy)return;
+ busy=btn.disabled=quiet.disabled=true;
+ try{await update(action)}finally{busy=btn.disabled=false}
+}
+quiet.onclick=()=>send(muted?'resume':'quiet');
+form.onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ if(form.elements[0].value.toLowerCase().replaceAll(',',' ').trim().replace(/\s+/g,' ')!=='domino look at me'){
+ busy=btn.disabled=true;
+ try{
+ const reaction=lab({op:'attend'}).catch(()=>({result:'offline'}));
+ const r=await lab({op:'ask',message:form.elements[0].value});
+ el('#reaction').textContent='Matrix · '+(await reaction).result;
+ log.textContent=r.result;eyes.dataset.mood='curious';
+ if(el('#voice').checked&&!muted)await speak(r.result)
+ }catch(e){log.textContent=e.message}finally{busy=btn.disabled=false}
+ return}
+ await gaze(crypto.randomUUID())
+};
+const retryGaze=el('#retry-gaze'), trace=el('#gaze-log');
+async function gaze(id){
+ if(busy)return;
+ busy=btn.disabled=retryGaze.disabled=true;
+ const enabled=el('#virtual-neck').checked;
+ try{
+ stopAudio();
+ const req={op:'gaze',id,version:1,source:'desktop',intent:'attend',target:'seated_user',quiet:true};
+ const ack=await lab(req);
+ if(ack.result==='duplicate'){log.textContent='Duplicate · no second movement';return}
+ retryGaze.onclick=()=>gaze(id);
+ eyes.dataset.mood='engaged';eyes.style.transform='translateY(-28%)';
+ log.textContent='Looking up · simulated neck';
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ const matrix='NOTE_TARGET'==='UNO Q'?api('greet').then(s=>s.accepted?'matrix acknowledged':'matrix unconfirmed').catch(()=>'matrix offline'):Promise.resolve('local simulation');
+ let r=await lab({...req,action:'eyes',enabled});
+ const start=performance.now();
+ while(true){
+ const s=r.state,g=s.gaze;
+ if(g.seen.at(-1)!==id)throw Error('Request superseded');
+ trace.textContent=JSON.stringify({id,events:g.trace,samples:g.samples},null,2);
+ if(!reduce.matches)el('section').style.transform='rotate('+(-(s.angle-g.home)/3)+'deg)';
+ if(!g.active){
+ const status=g.trace.some(t=>t.event==='unavailable')?'Tilt unavailable':g.phase==='idle'?'Simulated tilt returned to idle':'Tilt interrupted';
+ log.textContent=status+' · '+await matrix;break
+ }
+ if(performance.now()-start>32000)throw Error('Feedback timeout');
+ await new Promise(resolve=>setTimeout(resolve,75));r=await lab({op:'read'})
+ }
+ }catch(err){log.textContent='Tilt unavailable · '+err.message}
+ finally{eyes.style.transform='';el('section').style.transform='';busy=btn.disabled=retryGaze.disabled=false}
+}
+setInterval(()=>{if(!busy&&!document.hidden)update('status')},12000);
+setInterval(()=>{if(!busy&&!reduce.matches)eyes.style.transform='translateX('+(Math.random()*(eyes.dataset.mood==='curious'?26:10)-5)+'%)'},3000);
+update('status');
+/*NAVIGATION*/
+/*MEDIA*/
+/*WORKBENCH*/
+</script></html>

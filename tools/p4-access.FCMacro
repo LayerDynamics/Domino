@@ -1,0 +1,126 @@
+"""Turn SK01 vertical and provide rear-facing fasteners on four frame bosses."""
+import FreeCAD as A, Part, math, os, traceback
+from pathlib import Path
+
+if os.environ.get('P4_BATCH')!='1':
+    raise RuntimeError('Run only in isolated batch mode')
+V=A.Vector
+source=Path(os.environ['P4_SOURCE'])
+out=Path(os.environ['P4_OUT'])
+target=out/'access.FCStd'
+assert target.resolve()!=source.resolve()
+
+def box(x,y,z,l,w,h):
+    return Part.makeBox(l,w,h,V(x,y,z))
+
+def pin(x,y,z,r,l):
+    return Part.makeCylinder(r,l,V(x,y,z),V(0,1,0))
+
+def reroute(d):
+    def sweep(points,r):
+        edges=[];last=points[0]
+        for a,b,c in zip(points,points[1:],points[2:]):
+            u=(a-b).normalize();v=(c-b).normalize()
+            i,j=b+u*r,b+v*r
+            assert (i-last).dot(u)<0 and abs(u.dot(v))<1e-7
+            edges.extend([Part.makeLine(last,i),Part.Arc(i,b+(u+v)*r*(1-2**-.5),j).toShape()]);last=j
+        edges.append(Part.makeLine(last,points[-1]))
+        path=Part.Wire(edges)
+        return path.makePipeShell([Part.Wire([Part.makeCircle(1.2,points[0],V(1,0,0))])],True,False),path.Length
+
+    for n,x,y,a,b,z in [('Positive',67,45,-31,75.5,53.5),('Return',62,50,-27,75.65,50.8)]:
+        pts=[V(-46.4,y,65.795),V(a,y,65.795),V(a,b,65.795),V(a,b,z),V(x,b,z),V(x,-6,z),V(x,-6,23.795),V(x,8.4,23.795)]
+        o=d.getObject('Drive'+n)
+        o.Shape,o.RouteLength=sweep(pts,4.2)
+    pts=[V(-46.4,7,65.795),V(-34,7,65.795),V(-34,7,56.8),V(-34,67,56.8),V(-34,67,48.6),V(-34,82.9,48.6),V(71,82.9,48.6),V(71,82.9,26),V(71,88.53,26),V(71,88.53,40)]
+    d.InputLead1.Shape,d.InputLead1.RouteLength=sweep(pts,2.7)
+    pts=[V(-46.4,12,65.795),V(-36.8,12,65.795),V(-36.8,12,56.8),V(-36.8,67,56.8),V(-36.8,67,46),V(-36.8,88.53,46),V(68,88.53,46)]
+    d.InputLead2.Shape,d.InputLead2.RouteLength=sweep(pts,4.4)
+
+def keeper(x,z):
+    pts=[V(x+1.5/math.sqrt(3)*math.cos(a*math.pi/3),101.3,z+1.5/math.sqrt(3)*math.sin(a*math.pi/3)) for a in range(6)]
+    key=Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(V(0,2,0))
+    return pin(x,95,z,1.25,6).fuse(pin(x,101,z,2.25,1.8)).cut(key)
+
+def build():
+    d=A.openDocument(str(source))
+    assert d.CutLoop and not d.getObject('Wrap')
+    other=[s for s in d.SocketScrews.Shape.Solids if s.BoundBox.YMax<50]
+    assert len(other)==8 and len(d.SocketScrews.Shape.Solids)==12
+    d.SocketScrews.Shape=Part.makeCompound(other)
+
+    for n in ("VideoChannel","TouchChannel","AudioChannel"):
+        if d.getObject(n):d.removeObject(n)
+    # Offset the inlet and its rear support as a unit to clear the extraction path.
+    moved=["PowerJack","J413Nut","J413Washer","BareEnd1","BareEnd2","LugFillet1","LugFillet2"]
+    for n in moved:
+        o=d.getObject(n)
+        s=o.Shape.copy()
+        s.translate(V(6,0,0))
+        o.Shape=s
+    d.RightFrame.Shape=d.RightFrame.Shape.cut(box(55,100.9,37,22,3,18)).fuse(box(62,101,38,16,2,16).cut(pin(71,100,46,4.35,4))).removeSplitter()
+    reroute(d)
+    for n in ('Socket','ControlModule','ControlEnvelopes'):
+        o=d.getObject(n)
+        s=o.Shape.copy()
+        s.translate(-V(-22,81.8,43))
+        s.rotate(V(),V(1,0,0),-90)
+        s.translate(V(-13.5,101,30.5))
+        o.Shape=s
+    frame=d.LeftFrame.Shape
+    frame=frame.cut(box(-43.2,62,41,43,40,6.25))
+    frame=frame.cut(box(-7,73.5,47,7,29,16))
+    frame=frame.cut(box(-7,62,47,7,6.5,12))
+    frame=frame.fuse(box(-35.7,70,61.5,2.8,26,4)).fuse(box(-35,92,61.5,42,4,4))
+    pan=d.Pan.Shape
+    fast=[]
+    for x in (-32,5):
+        for z in (14,47):
+            bore=pin(x,94,z,1.25,7)
+            post=pin(x,92,z,2.45,7.49)
+            if z==14:
+                pan=pan.fuse(box(x-2,92,9,4,4,6)).fuse(post).cut(bore)
+            else:
+                frame=frame.fuse(box(x-1.5,92,47,3,4,16)).fuse(post).cut(bore)
+            fast.append(keeper(x,z))
+    d.Pan.Shape=pan.removeSplitter()
+    d.LeftFrame.Shape=frame.removeSplitter()
+    obj=d.addObject('Part::Feature','RearKeepers')
+    obj.Label='SK01 • four rear M2.5 × 6 screws'
+    obj.Shape=Part.makeCompound(fast)
+    d.InternalElectronics.addObject(obj)
+    if A.GuiUp:obj.ViewObject.ShapeColor=(.81,.49,.16)
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(target))
+    errors=[]
+    for name,expected in [('LeftFrame',1),('RearKeepers',4),('Pan',1),('Socket',3),('ControlModule',None),('ControlEnvelopes',3),('DriveReturn',1),('DrivePositive',1),('InputLead1',1),('InputLead2',1),('SocketScrews',8),('RightFrame',1)]+[(n,None) for n in moved]:
+        s=d.getObject(name).Shape
+        print(name,len(s.Solids),s.isValid(),flush=True)
+        if not s.isValid() or (expected and len(s.Solids)!=expected):errors.append(name)
+        for o in d.Objects:
+            if (name!='Pan' and o.Name==name) or (name=='Pan' and o.Name not in ('Socket','ControlEnvelopes','ControlModule','RearKeepers')) or o.TypeId!='Part::Feature' or not s.BoundBox.intersect(o.Shape.BoundBox):continue
+            hit=s.common(o.Shape)
+            if hit.Volume>.0001:
+                print('HIT',name,o.Name,round(hit.Volume,4),hit.BoundBox,flush=True)
+                errors.append(o.Name)
+    assert not errors,errors
+    for fixed,part in [('LeftFrame','Socket'),('Pan','Socket'),('Socket','ControlModule'),('RightFrame','PowerJack')]:
+        gap=d.getObject(fixed).Shape.distToShape(d.getObject(part).Shape)[0]
+        print('SEAT',fixed,part,gap,flush=True)
+        assert gap < .001
+    for n in ('LeftFrame','RightFrame','Pan'):
+        d.getObject(n).Shape.exportStep(str(out/(n+'.step')))
+    print('PASS upright mount',target,flush=True)
+
+try:
+    import contextlib
+    with (out/'access.log').open('w') as report, contextlib.redirect_stdout(report):
+        build()
+except BaseException:
+    with (out/'access.log').open('a') as report:
+        traceback.print_exc(file=report)
+    if A.GuiUp:os._exit(1)
+    raise
+if A.GuiUp:os._exit(0)

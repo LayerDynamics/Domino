@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Bench candidate. Test the bare carrier first. The deployed kernel needs
+// independent TX clock and format verification before connecting J201.
+/dts-v1/;
+/plugin/;
+
+&tlmm {
+    domino_delegate: domino-audio-state {
+        pins = "gpio98", "gpio99", "gpio100", "gpio101";
+        function = "egpio";
+    };
+};
+
+&lpass_tlmm {
+    domino_pri: domino-i2s1-active-state {
+        sck-pins {
+            pins = "gpio6";
+            function = "i2s1_clk";
+            drive-strength = <8>;
+            bias-disable;
+        };
+        ws-pins {
+            pins = "gpio7";
+            function = "i2s1_ws";
+            drive-strength = <8>;
+            bias-disable;
+        };
+        data-pins {
+            pins = "gpio8", "gpio9";
+            function = "i2s1_data";
+            drive-strength = <8>;
+            bias-disable;
+        };
+    };
+};
+
+&{/} {
+    // Bind the shared pin state to a required codec. This avoids replacing
+    // /sound/pinctrl-0 on the USB-C video variant.
+    domino_mics: domino-microphones {
+        compatible = "dmic-codec";
+        #sound-dai-cells = <0>;
+        num-channels = <2>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&domino_pri &domino_delegate>;
+    };
+
+    // The two strapped MAX98357A inputs consume the same stereo stream.
+    domino_amp: domino-speakers {
+        compatible = "maxim,max98357a";
+        #sound-dai-cells = <0>;
+    };
+};
+
+&q6afedai {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    // PRIMARY_MI2S_RX is playback from the DSP to the amplifier on SD0.
+    dai@10 {
+        reg = <16>;
+        qcom,sd-lines = <0>;
+    };
+    // PRIMARY_MI2S_TX is capture from the microphone pair on SD1.
+    dai@11 {
+        reg = <17>;
+        qcom,sd-lines = <1>;
+    };
+};
+
+&sound {
+    domino-playback-dai-link {
+        link-name = "Domino MI2S0 Playback";
+        cpu {
+            sound-dai = <&q6afedai 16>;
+            dai-tdm-slot-num = <2>;
+            dai-tdm-slot-width = <32>;
+        };
+        platform { sound-dai = <&q6routing>; };
+        codec { sound-dai = <&domino_amp>; };
+    };
+    domino-capture-dai-link {
+        link-name = "Domino MI2S0 Capture";
+        cpu {
+            sound-dai = <&q6afedai 17>;
+            dai-tdm-slot-num = <2>;
+            dai-tdm-slot-width = <32>;
+        };
+        platform { sound-dai = <&q6routing>; };
+        codec { sound-dai = <&domino_mics>; };
+    };
+};

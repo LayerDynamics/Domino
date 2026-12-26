@@ -1,0 +1,399 @@
+"""Read-only P4 CAD motion checks. Run with freecadcmd, P4_MODEL and P4_OUT.
+
+Five paths share the upright pose. Default coverage is 61 poses. Set
+P4_STEPS for subdivisions (default 12); P4_SAMPLES=0,12 selects endpoints.
+P4_TARGETS limits a diagnostic run to a comma-separated set of fixed features.
+P4_GAPS=1 reports selected native distances at each sample. Run this macro
+only in its own process. It exits with 1 on collisions or undeformed flex.
+This is neither a swept-volume proof nor a qualification of cable fatigue.
+"""
+import FreeCAD as A, Part, math, os, traceback, hashlib
+from pathlib import Path
+V=A.Vector
+X,Z=V(1,0,0),V(0,0,1)
+model=Path(os.getenv('P4_MODEL',os.getenv('P4_SOURCE',''))).resolve()
+out=Path(os.environ['P4_OUT'])
+steps=int(os.getenv('P4_STEPS','12'))
+assert steps>0
+samples=list(map(int,os.environ['P4_SAMPLES'].split(','))) if 'P4_SAMPLES' in os.environ else list(range(steps+1))
+assert samples and all(0<=j<=steps for j in samples)
+boards='Backplane RoboticsCarrier Socket ControlModule CutLoop TorsoBoard PowerBoard HeadBoard UNO ASX00083'.split()
+
+# Same assembly branch and arm dimensions as p4.FCMacro, elbow().
+def elbow(side,y,z):
+    a,b=y+24*side,z-26
+    d=math.hypot(a,b)
+    if not 26<d<94:raise ValueError('five-bar outside reach')
+    t=(34**2-60**2+d*d)/(2*d*d)
+    h=math.sqrt((34/d)**2-t*t)
+    e=V(0,-24*side+t*a-side*h*b,26+t*b+side*h*a)
+    assert abs((e-V(0,y,z)).Length-60)<1e-6
+    return e
+
+def group(n):
+    if n.startswith('HornBolt'):return 'fc' if int(n[8:] or 0)<4 else 'rc'
+    for tag,k in [('Front','f'),('Rear','r')]:
+        if n.startswith(tag):
+            key=n[len(tag):]
+            if key.startswith(('Crank','DrivePin','Outer','Inner','Elbow')):return k+'c'
+            if key.startswith(('Rod','Bearing','Wrist')):return k+'r'
+    if n in ('BellSpacer','BellShim','Bell','TransferPin','TransferSleeve'):return 'bell'
+    if n in ('Reference','Follower'):return n
+    if n.startswith(('CarrierPin','CarrierDatum','BridgeM2','MotorClamp','LevelCarrier')) or n=='Yaw':return 'wrist'
+    return None
+
+def transforms(y,z,yaw):
+    w0=V(0,0,100)
+    w=V(0,y,z)
+    def move(p,q,r):
+        return A.Placement(q-r.multVec(p),r)
+    def arm(p,q,a,b):
+        angle=lambda v:math.degrees(math.atan2(v.z,v.y))
+        return move(p,q,A.Rotation(X,angle(b)-angle(a)))
+    poses={'head':A.Placement(w-w0,A.Rotation(Z,yaw)),'wrist':A.Placement(w-w0,A.Rotation())}
+    for sign,k in [(1,'f'),(-1,'r')]:
+        pivot=V(0,-24*sign,26)
+        e0,e=elbow(sign,0,100),elbow(sign,y,z)
+        poses[k+'c']=arm(pivot,pivot,e0-pivot,e-pivot)
+        poses[k+'r']=arm(w0,w,w0-e0,w-e)
+        if sign==-1:
+            poses['bell']=A.Placement(e-e0,A.Rotation())
+            poses['Reference']=arm(pivot-Z*12,pivot-Z*12,e0-pivot,e-pivot)
+            poses['Follower']=arm(w0-Z*12,w-Z*12,w0-e0,w-e)
+    return poses
+
+import runpy
+neck_feed=runpy.run_path(str(Path(__file__).with_name('p4-neck-feed.py')))
+
+def classify(o):
+    """Assign by installed location so head-mounted UNO, media, and packaging follow yaw."""
+    if o.Name in neck_feed['NAMES']:return 'loom'
+    if any(g.Name in ('HeadCompute','HeadPackaging','HeadAudioWiring') for g in o.InList):return 'head'
+    if o.Name.startswith(('AuxLead','AmpWire')) or o.Name in ('MotorLeadM3Yaw','VideoChannel','TouchChannel','AudioChannel'):
+        return 'loom'
+    if o.Name=='CSIFlexLoop' and o.Shape.BoundBox.ZMin<137:return 'unresolved'
+    return group(o.Name) or ('head' if o.Shape.BoundBox.ZMin>137 else 'fixed')
+
+def cable(n,placement,repaired=False,info=None):
+    if n in neck_feed['NAMES']:
+        return neck_feed['cable'](n, placement, info)
+    if n=='MotorLeadM3Yaw':
+        # The motor case translates with the wrist, independent of head yaw.
+        import runpy
+        law=runpy.run_path(str(Path(__file__).with_name('p4-yaw.py')))
+        return law['yaw_lead'](placement.Base.y,placement.Base.z,info)
+    # Rolling-U centreline law from p4-harness and p4-j1-route.
+    # Keep arc radius, cut length, fixed comb and head-side outlet direction.
+    if n.startswith('AuxLead'):
+        x,back,y,r,start,end,tail,off=33+(int(n[-1])-2)*2.54,65,31,.56,65.25,153.25,0,0
+    else:
+        x,r,tail,off={'TouchChannel':(9,1.6,0,0),'AudioChannel':(13.5,1.5,25,5),
+                      'VideoChannel':(23.5,3.65,25,0),'AmpWire1':(3.95,.66,0,0),
+                      'AmpWire2':(5.65,.66,0,0)}[n]
+        back,y,start,end=83,41,71,167
+    hx=x
+    if repaired and n.startswith('AmpWire'):
+        x,back,tail=x+9.55,65,28
+    rad=(back-y)/2
+    tip0=V(hx,y+off,end-tail)
+    tip=placement.multVec(tip0)
+    def curve(*points):
+        b=Part.BezierCurve()
+        b.setPoles(list(points))
+        return b.toShape()
+    def rise(t,p):
+        h=(p.z-t)*.44
+        return curve(V(x,y,t),V(x,y,t+h),p-Z*h,p)
+    t=rad+41
+    length=start-t+math.pi*rad+rise(t,tip0).Length+tail
+    for _ in range(14):
+        t+=(start-t+math.pi*rad+rise(t,tip).Length+tail-length)/2
+    assert t<start-1 and t-rad-r>10,(n,t)
+    p,q=V(x,back,start),V(x,back,t)
+    spine=[Part.makeLine(p,q),Part.Arc(q,V(x,y+rad,t-rad),V(x,y,t)).toShape(),rise(t,tip)]
+    if tail:spine.append(Part.makeLine(tip,tip+Z*tail))
+    assert abs(sum(e.Length for e in spine)-length)<.01
+    # AmpWire outer runs follow p4-amplifier. Only the free neck segment rolls.
+    direction=Z
+    if n.startswith('AmpWire'):
+        i=int(n[-1])
+        by,bz,px=(57,75.6,-52) if i==1 else (62,79,-50)
+        a,b=V(-46,by,65.795),V(-25,by,bz)
+        c=curve(b,V(-13.6,by,bz),V(-6.53,76.22,80.16),V(x,83,80.07),p) if i==1 else curve(b,V(-10.96,by,bz),V(-7.28,76.3,80.89),V(x,83,82.74),p)
+        f,k=V(px,28,194),V(px,35.3,194)
+        h=placement.multVec
+        if repaired:
+            c=curve(b,b+X*11,V(x-10,65,82+4*i),p+Z*(10+4*i),p)
+        spine=[curve(a,a+X*10,b-X*10,b),c]+spine+[
+            curve(h(V(hx,41,167)),h(V(hx,41,177+7*i)),h(V(hx,i*4,181+7*i)),h(V(px,i*4,194)),h(f)),
+            Part.makeLine(h(f),h(k))]
+        direction=X
+        p=a
+    wire=Part.Wire(spine)
+    if info is not None:
+        info.update(length=wire.Length,radius=r,spine=wire,anchor=p)
+    shape=wire.makePipeShell([Part.Wire([Part.makeCircle(r,p,direction)])],True,False)
+    assert shape.isValid() and len(shape.Solids)==1,n
+    return shape
+
+def spring(o,y,z,info=None):
+    """Reproduce assist() at catalog poses. Screen other windings with a filled
+    annular coil envelope and tangent legs, never a frozen upright spring.
+    Catalog dimensions are nominal. Over-limit geometry is extrapolation only.
+    """
+    s={'FrontSpring':1,'RearSpring':-1}[o.Name]
+    base=-24*s
+    e=elbow(s,y,z)
+    q=math.degrees(math.atan2(e.z-26,s*(e.y-base)))%360
+    assert o.Catalog=='Century TO-5124RCS' and o.PreloadDeg in (41,50,60)
+    winding=q-119+o.PreloadDeg
+    delta=round(winding)
+    path=Path(__file__).resolve().parents[1]/'mechanical/stock/TO-5124RCS'/('%d.stp'%delta)
+    catalog=delta in (0,41,50,51,60,99,102,109,112)
+    if info is not None:
+        info.update(winding=winding,catalog=delta if catalog else None,over_limit=not 0<=winding<=115)
+    if catalog:
+        raw=Part.read(str(path))
+        assert len(raw.Solids)==1 and 235<raw.Volume<270
+        trim=Part.makeBox(5,20,55,V(-5,-10,-72))
+        trim.rotate(V(),X,-45-delta)
+        coil=raw.cut(Part.makeBox(5,20,55,V(0,-10,11.5)).fuse(trim))
+    else:
+        # Fits the cylinder axes of all nine supplier STEP files. The
+        # rectangular annular section fills the gaps between adjacent turns.
+        wire=.5715
+        half=wire*(4.125+winding/360)
+        radius=5.4483*1665/(1665+winding)
+        p=V(-half-wire,0,0)
+        width=2*(half+wire)
+        ring=Part.makeCylinder(radius+wire,width,p,X).cut(Part.makeCylinder(radius-wire,width,p,X))
+        crank=Part.makeCylinder(wire,11.5,V(half,radius,0),Z)
+        post=Part.makeCylinder(wire,17,V(-half,radius,0),-Z)
+        post.rotate(V(),X,-45-winding)
+        coil=ring.fuse(crank).fuse(post)
+    assert coil.isValid() and len(coil.Solids)==1
+    coil.rotate(V(),X,q-94)
+    if s==-1:coil.rotate(V(),Z,180)
+    coil.translate(V(16*s,base,26))
+    return coil
+
+
+def swept_boxes(path):
+    # Bound every sub-arc (not sampled points) plus the circular section.
+    # A broad-phase rejection is safe even on a sharply curved segment.
+    radius=path['radius']+.05
+    for edge in path['spine'].Edges:
+        start,end=edge.ParameterRange
+        count=max(1,math.ceil(edge.Length/6))
+        step=(end-start)/count
+        curve=edge.Curve
+        for i in range(count):
+            box=curve.toShape(start+i*step,start+(i+1)*step).BoundBox
+            yield A.BoundBox(box.XMin-radius,box.YMin-radius,box.ZMin-radius,
+                             box.XMax+radius,box.YMax+radius,box.ZMax+radius)
+
+def run(log):
+    def report(*args):print(*args,file=log,flush=True)
+    digest=hashlib.sha256(model.read_bytes()).hexdigest()
+    report('P4_MODEL',model,digest,steps,samples)
+    d=A.openDocument(str(model))
+    parts=runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](d)
+    report('Assembly geometry',len(parts),'features')
+    assert all(n in parts for n in boards),[n for n in boards if n not in parts]
+    assert abs(parts['CarrierPin'].BoundBox.Center.z-100)<.001
+    for tag,s in [('Front',1),('Rear',-1)]:
+        c=parts[tag+'Elbow'].BoundBox.Center
+        assert (V(0,c.y,c.z)-elbow(s,0,100)).Length<.001
+    groups={n:classify(d.getObject(n)) for n in parts}
+    assert groups['HeadBoard']=='head'
+    if d.getObject('DSIPower'):
+        for name in ('DSIRibbon','DSIPower','DisplaySeated','HeadAudioUSBLead','UNO','ASX00083'):
+            assert groups[name]=='head',name
+        report('Mounted display wiring', 'DSIRibbon DSIPower HeadAudioUSBLead')
+    for name in ('FrontSpring','RearSpring'):
+        groups[name]=name
+    # p4.FCMacro rotates the 330 output hub independently of its case.
+    # Keep every imported solid, moving the tapped holes with the bolts.
+    for motor,axis,k in [('DriveFront',0,'fc'),('DriveRear',0,'rc'),('Yaw',2,'head')]:
+        if motor+'Hub' in parts:
+            raise ValueError('Motor hub name would overwrite installed geometry: '+motor+'Hub')
+        bits=parts[motor].Solids
+        hubs=[i for i,b in enumerate(bits)
+              if abs((b.BoundBox.XLength,b.BoundBox.YLength,b.BoundBox.ZLength)[axis]-5.6)<.01
+              and b.BoundBox.YLength>15]
+        assert len(hubs)==1,(motor,hubs)
+        hub=bits.pop(hubs[0])
+        assert all(any(original.isSame(piece) for piece in bits+[hub]) for original in parts[motor].Solids)
+        parts[motor]=Part.makeCompound(bits)
+        parts[motor+'Hub']=hub
+        groups[motor+'Hub']=k
+    if d.getObject('HeadCompute'):
+        for obj in [d.UNO,d.ASX00083,d.BoardTray]+list(d.StackHardware.Group)+list(d.HeadCompute.Group):
+            if obj.Name in groups: assert groups[obj.Name]=='head',obj.Name
+    # The flex is formed for upright only. Never leave it frozen in space.
+    flex={n for n in parts if groups[n]=='loom'}
+    unresolved=[n for n in parts if groups[n]=='unresolved']
+    report("Unresolved flex",unresolved,"Moving leads",sorted(flex))
+    if unresolved:
+        raise ValueError('Cannot evaluate moving geometry: '+repr(unresolved))
+    frame={n:shape for n,shape in parts.items() if groups[n]=='fixed' and n not in flex}
+    hard=frame
+    fixed_bounds={n:s.optimalBoundingBox(False) for n,s in frame.items()}
+    targets=os.getenv('P4_TARGETS','')
+    if targets:hard={n:frame[n] for n in targets.split(',')}
+    report('Boards',boards,'fixed test',list(hard),'head',sum(g=='head' for g in groups.values()))
+    assert (Part.makeBox(1,1,1).common(Part.makeBox(1,1,1,V(.5,0,0))).Volume-.5)**2<1e-10
+    # Relocated head mass & center-of-mass estimate about wrist (0, 0, 100)
+    fixed_masses_g={
+        'DisplaySeated':145.0,'UNO':38.0,'ASX00083':22.0,'MCHStreamerLiteEnvelope':35.0,
+        'HeadBoard':12.0,'Panel51':12.0,'OvalL':12.0,'OvalR':12.0,
+        'Amplifier':6.0,'MicL':2.0,'MicR':2.0,'HDMISeated':10.0,'TouchSeated':5.0,
+        'Camera':3.0,'CSIFlexLoop':2.0,'HeadHDMILead':12.0,'HeadTouchLead':5.0,'HeadAudioUSBLead':5.0,
+    }
+    total_g=0.0; mx=my=mz=0.0
+    for n,k in groups.items():
+        if k!='head':continue
+        s=parts[n]
+        vol_cm3=s.Volume/1000.0
+        # 55% effective infill PLA (1.24 g/cm3 -> 0.68 g/cm3) for printed parts; datasheet masses for COTS
+        m_g=fixed_masses_g.get(n,vol_cm3*0.68)
+        c=s.CenterOfMass if hasattr(s,'CenterOfMass') and s.Solids else s.BoundBox.Center
+        total_g+=m_g; mx+=m_g*c.x; my+=m_g*c.y; mz+=m_g*c.z
+    if total_g>0:
+        cx,cy,cz=mx/total_g,my/total_g,mz/total_g
+        pitch_nm=(total_g/1000.0)*9.80665*((cy-0.0)/1000.0)
+        roll_nm=(total_g/1000.0)*9.80665*((cx-0.0)/1000.0)
+        report(f'HEAD_MASS_COM total_g={total_g:.1f} CoM=({cx:.2f},{cy:.2f},{cz:.2f}) '
+               f'wrist_offset=({cx:.2f},{cy:.2f},{cz-100.0:.2f}) '
+               f'pitch_Nm={pitch_nm:.4f} roll_Nm={roll_nm:.4f}')
+
+    all_paths=[
+        ('sleep',0,-52,0),
+        ('look_pos',-20,-20,12),
+        ('look_neg',-20,-20,-12),
+        ('low_yaw_pos',-12,-40,12),
+        ('low_yaw_neg',-12,-40,-12),
+    ]
+    path_filter=os.getenv('P4_PATHS','')
+    active_paths=[p for p in all_paths if p[0] in path_filter.split(',')] if path_filter else all_paths
+    if not active_paths or (path_filter and len(active_paths)!=len(path_filter.split(','))):
+        raise ValueError('invalid or duplicate P4_PATHS: '+path_filter)
+    if len(set(samples))!=len(samples):raise ValueError('duplicate sample')
+    if 'MotorLeadM3Yaw' in flex:
+        nominal={}
+        cable('MotorLeadM3Yaw', A.Placement(), info=nominal)
+        yaw_length=nominal['length']
+    expected=len(samples)*len(active_paths)-(len(active_paths)-1 if 0 in samples else 0)
+    completed=0
+    hits=[]
+    for j in samples:
+        for path,dy,dz,angle in active_paths:
+            if not j and path!=active_paths[0][0]:continue
+            u=j/steps
+            pose=transforms(u*dy,100+u*dz,u*angle)
+            moving={}
+            for n,k in groups.items():
+                if k in ('fixed','loom'):continue
+                if k in ('FrontSpring','RearSpring'):
+                    info={}
+                    moving[n]=spring(d.getObject(n),u*dy,100+u*dz,info)
+                    report('SPRING',path,j,n,info)
+                    if info['over_limit']:unresolved.append((path,j,n,info['winding']))
+                    continue
+                a=parts[n].copy(False)
+                a.Placement=pose[k].multiply(a.Placement)
+                moving[n]=a
+            report(path,j,'wrist',u*dy,100+u*dz,'yaw',angle*u,'roof',moving['Bonnet'].optimalBoundingBox(False).ZMax)
+            bounds=dict(fixed_bounds)
+            bounds.update({n:s.BoundBox for n,s in moving.items()})
+            def compare(n,a,m,b):
+                if not bounds[n].intersect(bounds[m]):return
+                v=sum(abs(s.Volume) for s in a.common(b).Solids)
+                if v>.001:
+                    hits.append((path,j,n,m,round(v,5)))
+                    report('HIT',*hits[-1])
+            for n,a in moving.items():
+                for m,b in hard.items():compare(n,a,m,b)
+            # Parts of one rigid group retain their relative placement.
+            # The separate static audit covers those pairs, including head internals.
+            if not targets:
+                import itertools
+                for (n,a),(m,b) in itertools.combinations(moving.items(),2):
+                    if groups[n]!=groups[m]:compare(n,a,m,b)
+            report('rigid checked',path,j)
+            harness={}
+            paths={}
+            for n in sorted(flex):
+                paths[n]={}
+                a=cable(n,pose['head'],hasattr(d.getObject(n),'DockOffset'),paths[n])
+                if n=='MotorLeadM3Yaw':
+                    report('YAW_LENGTH',path,j,paths[n]['length'])
+                    assert abs(paths[n]['length']-yaw_length)<.01
+                if n in neck_feed['NAMES']:
+                    row=paths[n]
+                    assert abs(parts[n].Volume-a.Volume)/parts[n].Volume < .001
+                    assert abs(row['length']-d.getObject(n).RouteLength.Value)<.001
+                    assert parts[n+'Base'].distToShape(Part.Vertex(row['anchor']))[0]<1e-5
+                    assert moving[n+'Tail'].distToShape(Part.Vertex(row['tip']))[0]<1e-5
+                    report('HEAD_FEED',path,j,n,row['length'],row['min_radius'],row['roll'])
+                bounds[n]=a.BoundBox
+                boxes=list(swept_boxes(paths[n]))
+                if not j:
+                    assert abs(a.Volume/parts[n].Volume-1)<.001,(n,a.Volume,parts[n].Volume)
+                for collection in ((hard,) if targets else (hard,moving,harness)):
+                    for m,b in collection.items():
+                        if not bounds[n].intersect(bounds[m]):continue
+                        if not any(box.intersect(bounds[m]) for box in boxes):continue
+                        # A circular jacket is contained by the swept balls about its spine.
+                        # Use an exact distance screen for wire pairs and a 0.05 mm
+                        # guard over nominal radii. Common volume remains decisive.
+                        # A centreline farther from the other solid than the
+                        # jacket radius cannot have swept into it. Use the
+                        # full Boolean for contact, containment and near misses.
+                        if m not in paths and paths[n]['spine'].distToShape(b)[0]>paths[n]['radius']+.05:
+                            # distToShape measures boundaries. A centreline wholly
+                            # inside a solid must still trigger the volume test.
+                            anchor=paths[n]['anchor']
+                            if not bounds[m].isInside(anchor) or not any(
+                                solid.isInside(anchor,1e-6,True) for solid in b.Solids):
+                                continue
+                        if m in paths:
+                            gap=paths[n]['spine'].distToShape(paths[m]['spine'])[0]
+                            if gap>paths[n]['radius']+paths[m]['radius']+.05:continue
+                        compare(n,a,m,b)
+                harness[n]=a
+                report('checked lead',n)
+            if os.getenv('P4_GAPS')=='1':
+                for m,b in hard.items():
+                    if m.startswith(('ControlStrip','ActuatorStrip')):
+                        report('gap_mm',path,j,'Bonnet',m,moving['Bonnet'].distToShape(b)[0])
+                for n,m in [('RearCrank','ControlModule'),('RearCrank','ControlEnvelopes'),
+                            ('RearRod','Socket'),('Bonnet','CutLoop'),('Bonnet','LinkSupply0'),
+                            ('Bonnet','LinkSupply1'),('FrontRod','ActuatorStrip0'),
+                            ('FrontRod','ActuatorStrip3'),('RearRod','ControlStrip0'),
+                            ('RearRod','ControlStrip3'),('AmpWire1','ControlEnvelopes'),
+                            ('AmpWire2','ControlEnvelopes')]:
+                    if m not in hard:continue
+                    shape=moving[n] if n in moving else harness[n]
+                    report('gap_mm',path,j,n,m,shape.distToShape(hard[m])[0])
+            covered=frame.keys() | moving.keys() | harness.keys()
+            if covered!=parts.keys() or len(frame)+len(moving)+len(harness)!=len(parts):
+                raise ValueError(('Motion classification mismatch',path,j,covered ^ parts.keys()))
+            report('POSE_GEOMETRY',path,j,'fixed',len(frame),'moving',len(moving),'flex',len(harness))
+            completed+=1
+            report('POSE_DONE',path,j)
+    assert completed==expected and completed>0
+    report('Completed poses',completed,'paths',[p[0] for p in active_paths])
+    report('Unresolved geometry',unresolved)
+    report('Detected overlaps',len(hits),'paths sampled',samples,'of',steps)
+    assert hashlib.sha256(model.read_bytes()).hexdigest()==digest,'model changed during check'
+    A.closeDocument(d.Name)
+    return int(bool(hits or unresolved))
+
+if not globals().get('P4_LIBRARY'):
+    with (out/'motion.log').open('w') as log:
+        try:status=run(log)
+        except BaseException:
+            traceback.print_exc(file=log)
+            status=2
+    os._exit(status)

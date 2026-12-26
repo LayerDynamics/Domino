@@ -1,0 +1,5 @@
+(sym_lib_table (version 7)
+  (lib (name "DominoPackages") (type "KiCad") (uri "${KIPRJMOD}/../DominoPackages.kicad_sym") (options "") (descr "Domino package-specific schematic symbols"))
+  (lib (name "DominoInterfaces") (type "KiCad") (uri "${KIPRJMOD}/DominoInterfaces.kicad_sym") (options "") (descr "System harness endpoints derived from KiCad Connector_Generic and Device symbols"))
+  (lib (name "Domino") (type "KiCad") (uri "${KIPRJMOD}/Head/OptionA/Domino.kicad_sym") (options "") (descr "Keyed audio"))
+)

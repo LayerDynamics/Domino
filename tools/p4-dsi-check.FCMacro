@@ -1,0 +1,260 @@
+import runpy
+from pathlib import Path
+"""P4 cassette clearance checks after disconnecting the display flex and removing the front trim."""
+import FreeCAD as App,Part,os,traceback
+V=App.Vector
+def measure(spans,arc):
+    """Walk both long edges by connectivity, allowing diagonal cylinder seams."""
+    from math import atan2,hypot
+    ends=[V(52.2845+h,30.8437,230.2155) for h in (-5.75,5.75)]
+    totals=[0.,0.]
+    gaps=[]
+    radii=[]
+    for i,s in enumerate(spans):
+        thickness=.30 if i in (0,len(spans)-1) else .20
+        edges=s.Edges
+        seams=[e.CenterOfMass for e in edges if abs(e.Length-thickness)<1e-6]
+        assert len(seams)==4,(i,seams)
+        # A longitudinal boundary meets exactly one incoming corner.
+        lengths=[]
+        outgoing=[]
+        for j,start in enumerate(ends):
+            assert min((p-start).Length for p in seams)<1e-6
+            rails=[]
+            for e in edges:
+                a,b=[v.Point for v in e.Vertexes]
+                if (b-start).Length<(a-start).Length:a,b=b,a
+                if (a-start).Length>thickness/2+1e-6:continue
+                if min((p-b).Length for p in ends)<thickness/2+1e-6:continue
+                rails.append((b,e))
+            assert len(rails)==2,(i,j,rails)
+            out=(rails[0][0]+rails[1][0])*.5
+            assert min((p-out).Length for p in seams)<1e-6
+            outgoing.append(out)
+            if all(isinstance(e.Curve,Part.Line) for _,e in rails):
+                length=(start-out).Length
+                assert all(abs(e.Length-length)<1e-6 for _,e in rails)
+                if i not in (0,len(spans)-1):gaps.append(length)
+            else:
+                # Cross-check the neutral helix against both actual edge curves.
+                inner,outer=sorted(e.Length for _,e in rails)
+                length=arc[i]
+                assert inner<length<outer
+                # At the midpoint project out helical advance parallel to
+                # the roll axis. Sagitta and chord give cylinder radius.
+                axis=ends[1]-ends[0]
+                axis.normalize()
+                def radial(v):return v-axis*v.dot(axis)
+                for b,e in rails:
+                    a=min((v.Point for v in e.Vertexes),key=lambda v:(v-start).Length)
+                    mid=e.valueAt((e.FirstParameter+e.LastParameter)/2)
+                    sag=radial(mid-(a+b)*.5).Length
+                    chord=radial(a-b).Length
+                    radius=sag/2+chord**2/(8*sag)
+                    radii.append(radius)
+                    angle=4*atan2(2*sag,chord)
+                    assert abs(hypot(angle*radius,(b-a).dot(axis))-e.Length)<.0001
+                    neutral=radius+(.1 if e.Length==inner else -.1)
+                    assert abs(hypot(angle*neutral,(b-a).dot(axis))-length)<.0001
+            lengths.append(length)
+            totals[j]+=length
+        assert abs(sum(lengths)/2-arc[i])<1.e-6
+        ends=outgoing
+    print('Developed edge lengths mm',*totals,'minimum inside radius',min(radii),'shortest free straight',min(gaps),'end margins',gaps[:2],gaps[-2:],flush=True)
+    assert all(abs(t-sum(arc))<1e-6 for t in totals)
+    return min(radii),min(gaps)
+
+def verify():
+    if not __debug__:
+        raise RuntimeError("Enable Python assertions for cable checks")
+    d=App.openDocument(os.environ['P4_MODEL'])
+    p=runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](d)
+    frame=p['Cassette']
+    panel=p['DisplaySeated']
+    assert frame.isValid() and panel.isValid() and len(frame.Solids)==len(panel.Solids)==1
+    print('Reopened',os.environ['P4_MODEL'],frame.BoundBox,panel.BoundBox,flush=True)
+    def overlap(a,b):
+        return sum(abs(s.Volume) for s in a.common(b).Solids) if a.BoundBox.intersect(b.BoundBox) else 0
+    def box(*args):return Part.makeBox(*args[3:],V(*args[:3]))
+    make=runpy.run_path(str(Path(__file__).with_name('p4-dsi-ribbon.py')))['make']
+    ffc=p['DSIRibbon']
+    assert ffc.isValid() and len(ffc.Solids)==1
+    # Independent geometric length check. Symmetric 0.20 mm material,
+    # with two 5.5 mm tips reinforced by an additional 0.10 mm.
+    measured=(ffc.Volume/11.5-2*5.5*.1)/.2
+    print('FFC developed length from saved volume',measured,flush=True)
+    assert abs(measured-200)<.002
+    assert abs(d.DSIRibbon.StockLength.Value-measured)<.002
+    lengths=d.DSIRibbon.DevelopedSegments
+    assert len(lengths)>2 and abs(sum(lengths)-measured)<.002
+    for point in [V(29,-44.95,190),V(52.2845,30.8437,230.2155)]:
+        assert ffc.distToShape(Part.Vertex(point))[0]<1e-5
+    spans,arc=make()
+    assert len(arc)==len(lengths) and all(abs(a-b)<1e-6 for a,b in zip(arc,lengths))
+    radius,gap=measure(spans,arc)
+    # Guard against regression to the earlier tight route. Supplier limits pending.
+    assert radius>=2.34 and gap>=3.92,(radius,gap)
+    # Check the saved solid follows the generated route, not just its total length.
+    for s in spans:
+        for v in s.Vertexes:
+            assert ffc.distToShape(v)[0]<1.e-4
+    def clear(parts,skip,state):
+        for i,s in enumerate(parts):
+            assert s.isValid()
+            for j in range(i-1):
+                assert overlap(s,parts[j])<1.e-6,(state,i,j)
+            for name,t in p.items():
+                if name==skip or not s.BoundBox.intersect(t.BoundBox):continue
+                for solid in t.Solids:
+                    assert overlap(s,solid)<1e-6,(name,state,i)
+    power=runpy.run_path(str(Path(__file__).with_name('p4-dsi-power.py')))
+    saved=p['DSIPower']
+    assert len(saved.Solids)==4 and saved.isValid()
+    protected='Panel51' in p
+    source=p['Panel51'] if protected else p['UNO']
+    assert saved.distToShape(panel)[0]<1e-5 and saved.distToShape(source)[0]<1e-5
+    if protected:
+        assert 'J52.1' in d.DSIPower.Pinout and saved.distToShape(p['UNO'])[0]>.5
+        assert len(p['Panel51'].Solids)==41 and p['Panel51'].isValid()
+    assert saved.distToShape(p['HeadAudioUSBLead'])[0]>.5
+    # Replay the original failure. A positive local gap did not exclude
+    # another crossing along the same pair of swept solids.
+    try:
+        power['make'](4,spread=0)
+    except ValueError as exc:
+        if not str(exc).startswith('wire intersection mm3='):
+            raise
+        print('Rejected old power route',exc,flush=True)
+    else:
+        raise AssertionError('Undetected 4 mm release crossing')
+    if protected:
+        unguided,_=power['make'](4,protected=True,guide=False)
+        old_gap=min(s.distToShape(ffc)[0] for s in unguided)
+        assert old_gap<1.,old_gap
+        print('Detected unguided J52 release below 1 mm',old_gap,flush=True)
+    monitor_pins=(p['CurrentPin4'],p['SensePin1'])
+    rejected,_=power['make'](.75,protected=True,_old_shift=True)
+    previous_hit=overlap(rejected[3],monitor_pins[0])
+    assert previous_hit>1e-6,previous_hit
+    print('Rejected prior CT155 withdrawal at 0.75 mm, overlap mm3',previous_hit,flush=True)
+    minimum_monitor_gap=float('inf')
+    power_states=[]
+    ribbon_states=[]
+    for step in range(17):
+        travel=step/4
+        pieces,wire_lengths=power['make'](withdraw=travel,protected=protected)
+        assert all(abs(l-96.5)<.001 for l in wire_lengths)
+        if not travel:
+            for actual,nominal in zip(saved.Solids,pieces):
+                assert len(nominal.Solids)==1
+                nominal=nominal.Solids[0]
+                assert (actual.CenterOfMass-nominal.CenterOfMass).Length<1.e-5
+                assert abs(actual.Volume-nominal.Volume)<1.e-4
+        power_states.append(pieces)
+        clear(pieces,'DSIPower',('power',travel))
+        for wire in pieces[2:]:
+            for pin in monitor_pins:
+                actual_gap=wire.distToShape(pin)[0]
+                assert actual_gap>.2,(travel,actual_gap)
+                minimum_monitor_gap=min(minimum_monitor_gap,actual_gap)
+        for a,b in zip(pieces,pieces[1:]):
+            assert overlap(a,b)<1.e-6
+        clearance=min(s.distToShape(ffc)[0] for s in pieces)
+        assert clearance>1.
+        print('Power withdrawal mm',travel,'wire lengths',wire_lengths,'FFC clearance',clearance,flush=True)
+    print('Minimum display wire to ADC header gap mm',minimum_monitor_gap,flush=True)
+    assert abs(d.DSIRibbon.MinimumInsideRadius.Value-radius)<.001
+    assert d.DSIRibbon.GeometricReserve.Value==4
+    # Translate the two returns in opposite directions. Both plugs remain
+    # seated and full stock length is retained in every displaced state.
+    for shift in (-2,-1,1,2):
+        displaced,lengths=make(y=45+shift)
+        assert abs(sum(lengths)-200)<1e-6
+        assert abs(displaced[2].CenterOfMass.y-spans[2].CenterOfMass.y-shift)<1e-5
+        assert abs(displaced[6].CenterOfMass.z-spans[6].CenterOfMass.z-shift)<1e-5
+        for index in (0,-1):
+            assert (displaced[index].CenterOfMass-spans[index].CenterOfMass).Length<1e-6
+        r,g=measure(displaced,lengths)
+        assert r>=2.34 and g>=1.92
+        ribbon_states.append(displaced)
+        clear(displaced,'DSIRibbon',('seated',shift))
+        print('Seated loop displacement mm',shift,flush=True)
+    shorter,lengths=make(reserve=4)
+    assert abs(sum(lengths)-196)<1e-6
+    for index in (0,-1):
+        assert (shorter[index].CenterOfMass-spans[index].CenterOfMass).Length<1e-6
+    clear(shorter,'DSIRibbon','shorter reference')
+    print('PASS 4 mm geometric reserve at fixed ends',flush=True)
+    for travel in (0,1,2,3,4):
+        spans,arc=make(withdraw=travel)
+        assert abs(sum(arc)-200)<1.e-6
+        ribbon_states.append(spans)
+        clear(spans,'DSIRibbon',travel)
+        print('Stock-length panel withdrawal mm',travel,flush=True)
+    cases=0
+    for i,wires in enumerate(power_states):
+        for j,route in enumerate(ribbon_states):
+            for wire in wires:
+                for span in route:
+                    assert overlap(wire,span)<1e-6,('wire vs ribbon',i/4,j)
+            cases+=1
+    assert cases==153
+    print('PASS',cases,'sampled combinations',flush=True)
+    # The discarded rear-layout assumption put the cable on the wrong side.
+    assert ffc.distToShape(Part.Vertex(V(-32,-44.95,190)))[0]>10
+    print('PASS 200 mm and mirrored endpoint negative control',flush=True)
+    # After removing the fasteners and separating the bezel with its bonded anchors,
+    # bound the moving frame plus screen including the four flush rear panel screws.
+    sweep=box(-66,-94,150,132,60,94).cut(box(-68,-48,178,6.8,15,10))
+    moving=['Cassette','DisplaySeated']+[k for k in p if k.startswith('DSIScrew')]
+    assert len(moving)==6
+    for k in moving:
+        assert sum(abs(t.Volume) for t in p[k].cut(sweep).Solids)<1e-5,k
+    removed={'Surround','ShadowLip','DSIRibbon','DSIPower'}|{k for k in p if k.startswith(('DSIBond','DSIAnchor','DSIFixing'))}
+    hits={k:v for k,s in p.items() if k not in removed and k not in moving and (v:=overlap(sweep,s))>1e-6}
+    print('40 mm forward extraction hits',hits,flush=True)
+    assert not hits
+    # A closed left rail must not pass the Qwiic harness.
+    blocked=overlap(box(-66,-48,178,4.5,14,10),p['QwiicGround'])
+    print('Unrelieved rail negative control mm3',blocked,flush=True)
+    assert blocked>0
+    # Rounded front pocket and all rear features fit in this conservative slide gauge.
+    gauge=box(-64.5,-74,160.6,129,30.6,72.8)
+    gauge=gauge.makeFillet(4,[e for e in gauge.Edges if e.BoundBox.YLength>30])
+    assert sum(abs(s.Volume) for s in panel.cut(gauge).Solids)<1e-6
+    assert overlap(gauge,frame)<1e-6
+    # Four panel driver paths with the module on the bench.
+    for x in (-58.5,58.5):
+        for z in (166.5,227.5):
+            assert overlap(Part.makeCylinder(2.5,35,V(x,-37.9,z),V(0,1,0)),frame)<1e-6
+    for n in (k for k in p if k.startswith('DSIBond')):
+        assert abs(p[n].common(p['Surround']).Volume)<1.e-6
+        assert p[n].distToShape(p['Surround'])[0]<1.e-5
+    assert len([k for k in p if k.startswith('DSIFixing')])==4
+    # Retain the M2 fasteners within the cassette, release the bonded nut plates.
+    # Test a short offset key swinging inward through 60 degrees at each axis.
+    for x in (-15,15):
+        for z in (157.75,236.25):
+            sign=1 if z<197 else -1
+            arc=Part.makeCylinder(20,7.5,V(x,-31,z),V(0,1,0),60)
+            # FreeCAD +Y cylinder starts at +Z.
+            arc.rotate(V(x,-31,z),V(0,1,0),-30 if sign==1 else 150)
+            head=Part.makeCylinder(1.9,7.5,V(x,-34,z),V(0,1,0))
+            key=Part.makeCylinder(1,8.5,V(x,-32,z),V(0,1,0))
+            for g in (arc,head,key):
+                for n,t in p.items():
+                    if n.startswith('DSIFixing') or not g.BoundBox.intersect(t.BoundBox):continue
+                    for solid in t.Solids:
+                        assert overlap(g,solid)<1e-6,(x,z,n,g.BoundBox)
+    print('PASS 5.5 mm retained screw release and offset key sector',flush=True)
+    for w,h in [(110.32,62.28),(104,58)]:
+        glass=box(-w/2,-74,197-h/2,w,20,h)
+        clip=overlap(glass,p['ShadowLip'])
+        print('Projection',w,h,'shadow mask mm3',clip,flush=True)
+        if w==104:assert clip<1e-6
+    print('PASS cassette gauge, Qwiic control, bench panel sweep and driver clearance',flush=True)
+try:verify()
+except Exception:
+    traceback.print_exc()
+    os._exit(1)
+os._exit(0)

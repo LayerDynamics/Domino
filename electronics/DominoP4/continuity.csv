@@ -1,0 +1,20 @@
+from,to,keyed audio function,test with unpowered loom detached
+J202.1,J6.1,left V,continuity
+J202.2,J6.2,left ground,continuity
+J202.3,J6.3,left clock,continuity
+J202.4,J6.4,left data,continuity
+J202.5,J6.5,left WS,continuity
+J6.2,J6.6,left local SEL strap,continuity
+J203.1,J7.1,right V,continuity
+J203.2,J7.2,right ground,continuity
+J203.3,J7.3,right clock,continuity
+J203.4,J7.4,right data,continuity
+J203.5,J7.5,right WS,continuity
+J7.1,J7.6,right local SEL strap,continuity
+J204.1,J8.1,amp 5V,continuity
+J204.2,J8.2,amp return,continuity
+J204.3,J8.3,amp BCLK,continuity
+J204.4,J8.4,amp WS,continuity
+J204.5,J8.5,amp data,continuity
+J205.1,J13.1,head power,continuity
+J205.2,J13.2,head return,continuity

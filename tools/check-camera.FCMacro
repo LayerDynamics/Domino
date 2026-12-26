@@ -1,0 +1,85 @@
+"""Validate P4 CSI nets, inventory legacy gaps and check both installed vision routes."""
+import FreeCAD as A,Part,os,xml.etree.ElementTree as ET
+from pathlib import Path
+xml,=Path(os.environ['DOMINO_CHECK_DIR']).glob('connectors.*/system.xml')
+tree=ET.parse(xml)
+assert Path(tree.findtext('design/source')).resolve()==Path('electronics/DominoP4/DominoP4.kicad_sch').resolve()
+pins={}
+expected={}
+for ref,count,grounds,reserved,signals in [
+ ('J303',22,[1,4,7,10,13,16,19],[11,12,14,15],[2,3,5,6,8,9,17,18,20,21,22]),
+ ('J304',15,[1,4,7,10],[],[2,3,5,6,8,9,11,12,13,14,15])]:
+    for i in grounds:expected[ref,i]='GND'
+    for i in reserved:expected[ref,i]='NC'
+    for i,name in zip(signals,'D0_N D0_P D1_N D1_P CK_N CK_P IO0 IO1 SCL SDA V33'.split()):
+        expected[ref,i]=name
+    for n in tree.findall('nets/net'):
+        for node in n.findall(f"node[@ref='{ref}']"):
+            key=ref,int(node.get('pin'))
+            assert key not in pins
+            if 'no_connect' in node.get('pintype',''):
+                assert len(n.findall('node'))==1
+                pins[key]='NC'
+            else:
+                assert n.get('name').startswith('/Host and media/CSI_')
+                pins[key]=n.get('name').split('CSI_')[1]
+assert pins==expected
+for k in pins:
+    bad=pins.copy()
+    del bad[k]
+    assert bad!=expected
+from itertools import combinations
+swaps=0
+for ref in ('J303','J304'):
+    for a,b in combinations([key for key in pins if key[0]==ref],2):
+        if pins[a]==pins[b]:continue
+        bad=pins.copy()
+        bad[a],bad[b]=pins[b],pins[a]
+        assert bad!=expected
+        swaps+=1
+print(f'contacts_checked={len(pins)} KiCad camera connector J303 J304 disconnected_rejected={len(pins)} swaps_rejected={swaps}',flush=True)
+for rev in ('wired','inlet'):
+    d=A.openDocument(str(Path(f'mechanical/domino-p4-{rev}.FCStd').resolve()))
+    print('camera connector',d.FileName,flush=True)
+    flex=d.CSIFlexLoop.Shape
+    ends=sorted([f.CenterOfMass for f in flex.Faces if abs(f.Area-4.8)<.001],key=lambda p:p.z)
+    assert len(ends)==2
+    length=flex.Volume/4.8
+    # Check existing ribbon separately from hypothetical straight extensions.
+    conflicts=[]
+    for obj in d.Objects:
+        if obj.TypeId!='Part::Feature' or obj.Name=='CSIFlexLoop':continue
+        if flex.BoundBox.intersect(obj.Shape.BoundBox):
+            for solid in obj.Shape.Solids:
+                if not flex.BoundBox.intersect(solid.BoundBox):continue
+                volume=flex.common(solid).Volume
+                if volume>.001:conflicts.append((obj.Name,round(volume,4)))
+    print(f'camera connector loop_intersections={len(conflicts)} overlaps_mm3={conflicts}',flush=True)
+    gaps=[]
+    for pt,s in zip(ends,[d.ASX00083.Shape.Solids[121],d.Camera.Shape.Solids[2]]):
+        gap,pairs,_=Part.Vertex(pt).distToShape(s)
+        if gap>.001:
+            chord=Part.makeLine(pt,pairs[0][1])
+            for obj in d.Objects:
+                if obj.TypeId!='Part::Feature' or obj.Name=='CSIFlexLoop':continue
+                if chord.BoundBox.intersect(obj.Shape.BoundBox):
+                    # Reject spurious full-edge intersections on imported shells.
+                    for solid in obj.Shape.Solids:
+                        if not chord.BoundBox.intersect(solid.BoundBox):continue
+                        for edge in chord.common(solid).Edges:
+                            p=edge.CenterOfMass
+                            if edge.Length>.001 and solid.BoundBox.isInside(p) and solid.isInside(p,1e-6,False):
+                                print('straight crossing',obj.Name,round(edge.Length,3),flush=True)
+        print('end',pt,'socket',s.optimalBoundingBox(False),'gap_mm=',round(gap,3),flush=True)
+        gaps.append(gap)
+    print(f'loop_mm={length:.3f} lower_bound_mm={sum(gaps)+length:.3f}',flush=True)
+    A.closeDocument(d.Name)
+for revision in ('amplifier','vision-j1'):
+    path=Path('mechanical',f'domino-p4-{revision}.FCStd').resolve()
+    current=A.openDocument(str(path))
+    try:
+        print('camera connector J303 B3 to J304 J1',path,flush=True)
+        exec(Path('tools/check-vision.FCMacro').read_text(),{'assembly':current})
+    finally:
+        A.closeDocument(current.Name)
+print('DONE camera logical and static geometry only',flush=True)

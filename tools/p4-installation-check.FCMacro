@@ -1,0 +1,241 @@
+import runpy
+from pathlib import Path
+"""Run in a separate FreeCADCmd process on the finished P4, never an intermediate."""
+from pathlib import Path
+import hashlib, os, traceback
+import FreeCAD as App, Part
+
+def check_uhp(parts,check_pair):
+    """Check nominal contact geometry. Continuity and insulation require hardware."""
+    def contact(wire,terminal,xyz):
+        check_pair(wire,terminal,True)
+        # A shared terminal body can touch a lead in the wrong position.
+        point=Part.Vertex(App.Vector(*xyz))
+        for name in (wire,terminal):
+            gap=parts[name].distToShape(point)[0]
+            assert gap<1e-4,(name,xyz,gap)
+
+    def conductor(name):
+        shape=parts[name]
+        assert shape.isValid() and len(shape.Solids)==1,name
+
+    assert 'ACInletC8' not in parts
+    for a,b in [('ACInletC14','ACInletContacts'),('MainsMateAC','MainsSupply'),
+                ('MainsSupply','MainsMateDC'),('TorsoFloor','MainsBond'),
+                ('MainsBond','MainsMount'),('MainsMount','MainsSupply'),
+                ('MainsFixings','MainsMount')]:
+        check_pair(a,b,True)
+
+    # C14 to UHP TB1.1 L, TB1.2 N, TB1.3 PE. PE is a continuous
+    # dedicated conductor, separate from neutral and the DC return.
+    for i,(leg,x,z) in enumerate([('L',-43,-38),('N',-27,-38),('PE',-35,-31)]):
+        wire='ACBranchWire'+str(i)
+        conductor(wire)
+        contact(wire,'ACInletContacts',(x,55,z))
+        contact(wire,'MainsMateAC',(-94,7.5+(i-1)*7.62,-49+i*8))
+        for j in range(i):
+            check_pair(wire,'ACBranchWire'+str(j),False)
+        print('C14',leg,wire,'TB1',i+1,flush=True)
+
+    # TB2/TB3 positions 3 (+V) and 2 (-V) feed two distinct 1:3 splices.
+    for leg,y,other in [('Positive',3,'Return'),('Return',11.5,'Positive')]:
+        wire='DCTrunk'+leg
+        conductor(wire)
+        contact(wire,'MainsMateDC',(94,y,-28))
+        check_pair(wire,'DCSplice'+leg,True)
+        check_pair(wire,'DCSplice'+other,False)
+        for name in (wire,'DCSplice'+leg):
+            check_pair('ACBranchWire2',name,False)
+    check_pair('DCTrunkPositive','DCTrunkReturn',False)
+    check_pair('DCSplicePositive','DCSpliceReturn',False)
+
+def check_trunk_geometry(doc,parts):
+    """Measure the saved pipe rather than relying on bend metadata."""
+    import math
+    for branch in ('Torso','Head','Motor'):
+        assert '0FHM0003ZXJH' in doc.getObject('BranchHolder'+branch).Label,branch
+    # Combined placement and envelope error, 0.15 mm per insulated splice.
+    pos,ret = (parts['DCSplice'+leg].copy() for leg in ('Positive','Return'))
+    assert pos.BoundBox.YMin-ret.BoundBox.YMax >= .91999
+    pos.translate(App.Vector(0,-.15,0))
+    ret.translate(App.Vector(0,.15,0))
+    assert pos.distToShape(ret)[0] >= .61999 and not pos.common(ret).Solids
+    for leg,cut in (('Positive',74),('Return',89)):
+        name='DCTrunk'+leg
+        obj=doc.getObject(name)
+        s=parts[name]
+        assert len(s.Solids)==1 and s.isValid() and obj.MaxCut.Value==cut,name
+        assert abs(s.Volume/(math.pi*1.35**2)-obj.RouteLength.Value)<.001,name
+        straight=sorted(f.ParameterRange[3]-f.ParameterRange[2] for f in s.Faces
+                        if f.Surface.TypeId=='Part::GeomCylinder')
+        assert len(straight)==2 and straight[0]>=2.999 and straight[1]>=3.999,name
+        curve,=[f for f in s.Faces if f.Surface.TypeId=='Part::GeomBSplineSurface']
+        u,v,a,b=curve.ParameterRange
+        points=[]
+        for i in range(1001):
+            t=a+(b-a)*i/1000
+            p,q=curve.valueAt(u,t),curve.valueAt((u+v)/2,t)
+            assert abs((p-q).Length-2.70)<.001,name
+            points.append((p+q)*.5)
+        vectors=[q-p for p,q in zip(points,points[1:])]
+        length=sum(straight)+sum(x.Length for x in vectors)
+        radius=min(x.Length*y.Length*(x+y).Length/(2*max(1e-15,x.cross(y).Length))
+                   for x,y in zip(vectors,vectors[1:]))
+        assert abs(length-obj.RouteLength.Value)<.002 and radius>=15 and cut-length>18+2*1+.25,name
+        print(name,'sampled radius mm',radius,'length mm',length,'straight mm',straight,flush=True)
+
+
+def check():
+    path = Path(os.environ["P4_MODEL"]).resolve()
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    doc = App.openDocument(str(path))
+    print(path, digest, flush=True)
+    parts = runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](doc)
+    box = App.BoundBox()
+    for name,shape in parts.items():
+        # OCC's coarse box can include distant spline control points.
+        # Measure the actual swept surface of each new conductor.
+        box.add(shape.optimalBoundingBox(False))
+    print("Envelope", box, len(parts), flush=True)
+    assert box.XLength<=215.601 and box.YLength<=219.534 and abs(box.ZLength-320)<.001
+    assert abs(box.ZMin+70)<.001 and abs(box.ZMax-250)<.001
+    for name in ('PianoKey','PianoKey001','Rotary','Dial','Camera','UNO','ASX00083','ControlModule',
+                 'RoboticsCarrier','Backplane','CutLoop','Socket','ShellRearGuard','ShellRearGuardM3'):
+        assert parts[name].isValid() and parts[name].Solids,name
+
+    def check_pair(a,b,seat):
+        left,right = parts[a],parts[b]
+        volume = sum(abs(s.Volume) for s in left.common(right).Solids)
+        gap = left.distToShape(right)[0]
+        print(a,b,'gap_mm',round(gap,6),'overlap_mm3',round(volume,7),flush=True)
+        assert volume<1e-6,(a,b,volume)
+        assert gap<1e-4 if seat else gap>1e-4,(a,b,gap)
+
+    for a,b in [
+        ('HeadSpeakerRLead','DirectAudioBoot'),('HeadSpeakerRLead','Panel51'),('HeadSpeakerRLead','HeadAudioUSBLead'),
+        ('HeadSpeakerRLead','CSIFlexLoop'),('HeadMicRLead','ASX00083'),
+        ('FrontBtnLLead','FrontPanelBracket'),('FrontRotaryLead','FrontPanelBracket'),
+        ('MotorLeadM1Front','FrontMount'),('MotorLeadM1Front','LinkMotor0'),
+        ('MotorLeadM2Rear','RearPost'),('MotorLeadM3Yaw','AuxLead2'),
+        ('ShellRearGuard','RearKeepers'),('ShellRearGuard','ShellRearCutDoor'),
+        ('ShellRearGuard','ShellRearPowerBezel')]:
+        check_pair(a,b,False)
+    for a,b in [('FrontPanelBracket','FrontPanelPCB'),('FrontPanelBracket','BasePlateCenter'),
+                ('ShellRearGuard','ShellRearPanel'),('Panel51','DSIPower')]:
+        check_pair(a,b,True)
+    if 'DSIRibbon' in parts:
+        assert not any(n in parts for n in ('HeadHDMILead','HeadTouchLead','HDMISeated','TouchSeated'))
+        check_pair('Cassette','DisplaySeated',True)
+        check_pair('DSIRibbon','DisplaySeated',True)
+        cable=parts['DSIRibbon']
+        assert cable.isValid() and len(cable.Solids)==1
+        slot=[s for s in parts['ASX00083'].Solids if s.BoundBox.isInside(App.Vector(52.2845,31,230.2155))]
+        assert len(slot)==1
+        gap=cable.distToShape(slot[0])[0]
+        print('DSI nominal carrier slot gap',gap,flush=True)
+        assert gap<.05 and cable.common(slot[0]).Volume<1e-6
+        screws=[n for n in parts if n.startswith('DSIScrew')]
+        assert len(screws)==4
+        for n in screws:
+            check_pair(n,'Cassette',True)
+            check_pair(n,'DisplaySeated',True)
+    for wire,a,b in [
+        ('HeadSpeakerRLead','Amplifier','OvalR'),('HeadSpeakerLLead','Amplifier','OvalL'),
+        ('HeadMicLLead','HeadBoard','MicL'),('HeadMicRLead','HeadBoard','MicR'),
+        ('HeadI2SLead','HeadBoard','MCHStreamerLiteEnvelope'),('HeadAmpFeedLead','HeadBoard','Amplifier'),
+        ('HeadAudioUSBLead','MCHStreamerLiteEnvelope','DirectAudioBoot'),
+        ('FrontBtnLLead','Switch004','FrontPanelPCB'),('FrontBtnRLead','Switch005','FrontPanelPCB'),
+        ('FrontRotaryLead','Rotary','FrontPanelPCB'),('FrontPanelI2CLead','Backplane','FrontPanelPCB'),
+        ('MotorLeadM1Front','TorsoBoard','DriveFront'),('MotorLeadM2Rear','TorsoBoard','DriveRear'),
+        ('MotorLeadM3Yaw','TorsoBoard','Yaw')]:
+        assert len(parts[wire].Solids)==1 and parts[wire].isValid(),wire
+        check_pair(wire,a,True)
+        check_pair(wire,b,True)
+    check_pair('DirectAudioBoot','UNO',True)
+    for plug, board in [('SensePanelPlug','Panel51'),('SenseHeadPlug','HeadBoard'),('SenseADCPlug','HeadBoard')]:
+        check_pair(plug,board,True)
+    for suffix in 'AB':
+        for plug in ('SensePanelPlug','SenseHeadPlug'):
+            check_pair('SensePanel'+suffix,plug,True)
+    for suffix in '0123':
+        check_pair('SensePin'+suffix,'UNO',True)
+        check_pair('SenseLead'+suffix,'SensePin'+suffix,True)
+        check_pair('SenseLead'+suffix,'SenseADCPlug',True)
+    assert not {'HeadHubEnvelope','HubHostLead','HubHostBoot','FuseEnvelope','K1','K601','F601'} & parts.keys()
+    for board,count in [('RoboticsCarrier',41),('CutLoop',25),('Backplane',29),('Panel51',41),('HeadBoard',36)]:
+        assert len(parts[board].Solids)==count,board
+    obsolete={'PowerJack','J413Nut','J413Washer','BareEnd1','BareEnd2','LugFillet1','LugFillet2','HF01'}
+    assert not obsolete.intersection(parts),obsolete.intersection(parts)
+    runpy.run_path(str(Path(__file__).with_name('p4-j207-fit.py')))['verify'](parts,check_pair)
+    check_uhp(parts,check_pair)
+    check_trunk_geometry(doc,parts)
+    for j,(branch,board,pos,ret,port_p,port_r) in enumerate([
+        ('Motor','Motor51Entry','MotorInputSupply','MotorInputReturn',(-30.06,-59.1,-2),(-34,-59.1,-2)),
+        ('Head','Startup51Entry','HeadFeedInputSupply','HeadFeedInputReturn',(72,69,-2),(72,62,-2)),
+        ('Torso','PowerBoard','InputLead1','InputLead2',(72,76,-2),(72,83,-2))]):
+        feed,fused,back=['DC'+branch+k for k in ('Feed','Fused','Return')]
+        holder='BranchHolder'+branch
+        check_pair(holder,'BranchFuse'+branch,True)
+        check_pair(holder,'BranchTray',True)
+        check_pair('DCSplicePositive',back,False)
+        check_pair('DCSpliceReturn',feed,False)
+        for chain in [('DCSplicePositive',feed,holder,fused,pos,board),('DCSpliceReturn',back,ret,board)]:
+            for a,b in zip(chain,chain[1:]):
+                check_pair(a,b,True)
+        y=-87+20*j
+        for name,start,end in [(feed,(52,-6.1-j*3.96,-14.3),(28.75,y,-51)),
+                               (fused,(-28.75,y,-51),port_p),
+                               (back,(52,-17.98-j*3.96,-14.3),port_r)]:
+            obj=doc.getObject(name)
+            shape=parts[name]
+            assert shape.isValid() and len(shape.Solids)==1,name
+            assert obj.MinimumBendRadius.Value>=9 and obj.RouteLength.Value>0,name
+            assert abs(shape.Volume/(4.523893*obj.RouteLength.Value)-1)<.001,name
+            for xyz in (start,end):
+                assert shape.distToShape(Part.Vertex(App.Vector(*xyz)))[0]<.0001,(name,xyz)
+            print('Verified branch wire',name,start,end,flush=True)
+        for name,port in [(pos,port_p),(ret,port_r)]:
+            assert len(parts[name].Solids)==1 and doc.getObject(name).RouteLength.Value>0,name
+            assert parts[name].distToShape(Part.Vertex(App.Vector(*port)))[0]<.0001,(name,port)
+    print('PASS C14 to UHP including PE, two splices and three separate fused paths',flush=True)
+    for i,leg in enumerate(('Return','Supply')):
+        n='Head12'+leg
+        for chain in [
+            ['Startup51Entry',n+'Base',n,n+'Tail','HeadSplice'+leg],
+            ['HeadSplice'+leg,'HeadAudio'+leg,'HeadBoard'],
+            ['HeadSplice'+leg,'HeadPanel'+leg,'Panel51'],
+            ['PowerBoard','DistributionLead'+leg,'Distribution'+leg],
+            ['Distribution'+leg,'StartupInput'+leg,'Startup51Entry'],
+            ['Startup51Entry',('VinReturn','VinLead')[i],'D24V90F5'],
+            ['RoboticsCarrier','LinkMotor'+str(i),'Motor51Entry'],
+            ['Motor51Entry','MotorOutput'+leg,'TorsoBoard'],
+            ['Bonnet','PanelMount'+str(i),'Panel51','PanelScrew'+str(i)]]:
+            for a,b in zip(chain,chain[1:]):
+                check_pair(a,b,True)
+        targets={
+            'HeadFeedInput'+leg:[(72,62+7*i,-2),(-74,58.27-2.54*i,25.645)],
+            n+'Base':[(-29.6,55.73+2.54*i,34.695),(20+3.5*i,57.8,63)],
+            n+'Tail':[(20+3.5*i,39.8,151),(-3-6*i,24+6*i,174+11*i)],
+            'HeadAudio'+leg:[(-7-6*i,24+6*i,174+11*i),(-43.3,39.355,199+2.54*i)],
+            'HeadPanel'+leg:[(-5-6*i,22+6*i,174+11*i),(-6.5-2.54*i,-1.1,163.51)],
+            'MotorOutput'+leg:[(-8.85+2.54*i,-48.65,20.645),(62+5*i,15.0,23.795)],
+            'MotorInput'+leg:[((-34,-30.06)[i],-59.1,-2),(-35.5+2.54*i,-48.65,20.645)],
+            'StartupInput'+leg:[(-38,24-5*i,67.795),(-29.6,43.73+2.54*i,34.695)],
+            'LinkMotor'+str(i):[(68,-4+5.08*i,65.795),(-33-2.54*i,.65,20.645)],
+            ('VinReturn','VinLead')[i]:[(-74,46.27-2.54*i,25.645),(33.54,-51.3-5*i,17.5748)]}
+        for name,points in targets.items():
+            wire=doc.getObject(name)
+            assert wire.MinimumBendRadius.Value>=9 and len(parts[name].Solids)==1
+            for xyz in points:
+                assert parts[name].distToShape(Part.Vertex(App.Vector(*xyz)))[0]<.0001,(name,xyz)
+            print('Verified wire',name,points,flush=True)
+    runpy.run_path(str(Path(__file__).with_name('p4-protected-wiring.py')))['verify'](doc)
+    assert hashlib.sha256(path.read_bytes()).hexdigest()==digest
+    print('PASS nominal installation',path,flush=True)
+
+try:
+    check()
+except BaseException:
+    traceback.print_exc()
+    os._exit(1)
+os._exit(0)

@@ -1,0 +1,188 @@
+"""P4 serviceable vision inserts. P4_OUT contains a clean before.FCStd (P4 amplifier)."""
+import FreeCAD as A,Part,os,math,MeshPart,Mesh
+from pathlib import Path
+out=Path(os.environ['P4_OUT'])
+d=A.openDocument(str(out/'before.FCStd'))
+V=A.Vector
+X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
+B=Part.makeBox
+C=Part.makeCylinder
+for o,key in [(d.Light,'5378'),(d.ToF,'5396')]:
+ vendor=Part.read(str(Path('mechanical/stock/P4-vision',key+'.step').resolve()))
+ vendor.Placement=o.Placement
+ assert len(vendor.Solids)==len(o.Shape.Solids)
+ for left,right in zip(vendor.Solids,o.Shape.Solids):
+  assert abs(left.Volume-right.Volume)<.001 and (left.CenterOfMass-right.CenterOfMass).Length<.001
+ o.Shape=vendor
+ o.Label='Adafruit '+key+' | '+o.Name
+g=d.addObject('App::DocumentObjectGroup','VisionMounts')
+def add(n,s):
+ o=d.addObject('Part::Feature',n)
+ g.addObject(o)
+ o.Shape=s
+ return o
+def screw(n,p,axis,length):
+ # M2 thread-forming screw, pilot-core envelope. Thread crests excluded.
+ h=C(1.85,1.5,p,axis)
+ u=X;v=axis.cross(u)
+ pts=[p+axis*.6+(u*math.cos(i*math.pi/3)+v*math.sin(i*math.pi/3))*.866 for i in range(6)]
+ key=Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(axis*1.2)
+ add(n,h.cut(key).fuse(C(.79,length,p,-axis)))
+s=d.Surround.Shape
+# Clear old camera shoulders, retaining the optical opening and bezel face.
+s=s.cut(B(26.4,8,29,V(66.8,-61.99,183.5)))
+# Camera Module 2 RP-008149-DS-1 rotated to let FFC leave downwards.
+# Thickness, housing and lens depths are planning values.
+board=B(25,1,23.862,V(67.5,-56.5,187.538))
+board=board.makeFillet(2,[e for e in board.Edges if abs(e.Length-1)<.0001])
+def mount(name,x,z,front,back,r,L):
+ global s
+ p=V(x,front,z)
+ s=s.fuse(C(r,front+62.4,V(x,-62.4,z),Y)).cut(C(.82,L-(back-front)+.6,p+Y*.1,-Y))
+ screw(name,V(x,back,z),Y,L)
+for x in (69.7,90.5):
+ for z in (197,209.4):
+  mount('CamFastener',x,z,-56.5,-55.5,2.07,5)
+  board=board.cut(C(1.1,3,V(x,-57,z),Y))
+# board extends two mm above upper hole row
+lens=C(3.5,4.15,V(80,-63.15,197),Y)
+body=B(8.5,2.5,8.5,V(75.75,-59,192.75))
+socket=B(20.9,2.75,6.5,V(69.55,-55.5,187.538)).cut(B(16.4,.42,3.5,V(71.8,-54.46,187.438)))
+d.Camera.Shape=Part.makeCompound([board,lens,socket,body])
+d.Camera.Label='IMX219 Camera Module 2 | RP-008149 outline - estimated depth'
+d.Camera.addProperty("App::PropertyString","J1Reference").J1Reference="SFW15R-1STE1LF | 10172241 closed clearance envelope only | estimated slot"
+for x in (-90.46,-70.14):
+ for z in (205.54,218.24):
+  mount('RangeFastener',x,z,-50.57,-49,2.2,8)
+for x in (-90.86,-70.54):
+ rail=B(4.4,27.4,4.5,V(x-2.2,-62.4,175.5))
+ for y in (-50.24,-37.54):
+  rail=rail.cut(C(.82,4.2,V(x,y,180.1),-Z))
+  screw('LuxFastener',V(x,y,181.57),Z,5)
+ s=s.fuse(rail)
+d.Surround.Shape=s.removeSplitter()
+# Form a constant-thickness strip with cylindrical bends. At a diagonal
+# turn the two strip edges advance axially along the fold during wrapping.
+parts=[]
+length=0
+th=.20
+def rect(a,b,n):
+ p=[a-n*th/2,b-n*th/2,b+n*th/2,a+n*th/2]
+ return Part.makePolygon(p+[p[0]])
+def flat(a,b,c,e,n):
+ global length
+ pts=[a,b,e,c,a]
+ parts.append(Part.Face(Part.makePolygon([p-n*th/2 for p in pts])).extrude(n*th))
+ length+=((c+e-a-b)*.5).Length
+def stripe(a,b,w,w2,n):
+ flat(a-X*w/2,a+X*w/2,b-X*w2/2,b+X*w2/2,n)
+def bend(p,t,n,r,angle,w):
+ global length
+ axis=t.cross(n)
+ parts.append(Part.Face(rect(p-w/2*X,p+w/2*X,n)).revolve(p+n*r,axis,angle))
+ length+=r*math.radians(angle)
+ return p+n*r+A.Rotation(axis,angle).multVec(-n*r)
+def turn(p,t,u,n,r,w):
+ global length
+ # reflect t into u about a 45 degree fold
+ k=(u+t);k.normalize()
+ axis=p+n*r
+ wires=[]
+ for i in range(13):
+  rot=A.Rotation(k,-180*i/12 if k.cross(-n).dot(t)<0 else 180*i/12)
+  c=axis+rot.multVec(-n*r)+k*(math.pi*r*i/12)
+  wires.append(rect(c-k*w/math.sqrt(2),c+k*w/math.sqrt(2),rot.multVec(n)))
+ parts.append(Part.makeLoft(wires,True,False))
+ length+=math.sqrt(2)*math.pi*r
+ return c
+def diag(p,w):return (p-(X+Z)*(w/2),p+(X+Z)*(w/2))
+a=-84.2845
+x=-1
+p=V(a,-64.9,20.79)
+q=V(a,-73.3,20.79)
+stripe(p,q,11.45,11.45,Z)
+p=bend(q,-Y,Z,5,90,11.45)
+q=V(a,p.y,39)
+stripe(p,q,11.45,16,Y)
+p=V(a,p.y,51)
+flat(q-X*8,q+X*8,*diag(p,16),Y)
+p=turn(p,Z,X,Y,1,16)
+# Return folds store excess length in the torso, clear of the moving arm.
+rad=1.5
+travel=(500-402.6771861306418-4*13*(math.radians(85)-math.sin(math.radians(85)))-(2*math.pi-4)*rad)/2
+q=V(-20,p.y,p.z)
+flat(*diag(p,16),q-Z*8,q+Z*8,Y)
+def back(p,t):
+ global length
+ parts.append(Part.Face(rect(p-Z*8,p+Z*8,Y)).revolve(p+Y*rad,t.cross(Y),180))
+ length+=math.pi*rad
+ return p+Y*2*rad
+p=back(q,X)
+q=p-X*travel
+flat(p-Z*8,p+Z*8,q-Z*8,q+Z*8,Y)
+p=back(q,-X)
+q=V(x-math.pi/math.sqrt(2),p.y,p.z)
+flat(p-Z*8,p+Z*8,*diag(q,16),Y)
+p=turn(q,X,Z,Y,1,16)
+q=V(x,p.y,66)
+flat(*diag(p,16),q-8*X,q+8*X,Y)
+p=bend(q,Z,Y,9,90,16)
+q=V(x,-39,75)
+stripe(p,q,16,16,Z)
+p=bend(q,Y,Z,9,90,16)
+# rolling service bow in the free neck span
+stripe(p,V(x,-30,87),16,16,Y)
+p=V(x,-30,87)
+for angle,sign in [(85,-1),(170,1),(85,-1)]:
+ a=0 if sign==-1 and angle==85 and p.z<88 else (-85 if sign==1 else 85)
+ tangent=Z*math.cos(math.radians(a))+Y*math.sin(math.radians(a))
+ normal=sign*(Y*math.cos(math.radians(a))-Z*math.sin(math.radians(a)))
+ p=bend(p,tangent,normal,13,angle,16)
+q=V(x,-30,164)
+flat(p-8*X,p+8*X,*diag(q,16),Y)
+p=turn(q,Z,X,Y,1,16)
+q=V(80-math.pi/math.sqrt(2),p.y,p.z)
+flat(*diag(p,16),*diag(q,16),Y)
+p=turn(q,X,Z,-Y,1,16)
+q=V(80,p.y,177)
+flat(*diag(p,16),q-8*X,q+8*X,Y)
+p=bend(q,Z,-Y,4,90,16)
+q=V(80,-50.25,181)
+stripe(p,q,16,16,Z)
+p=bend(q,-Y,Z,4,90,16)
+stripe(p,V(80,-54.25,190.538),16,16,Y)
+print('LEN',length,flush=True)
+d.Bonnet.Shape=d.Bonnet.Shape.cut(B(19,3,12,V(x-9.5,-31.5,140)))
+d.CSIFlexLoop.Shape=Part.makeCompound(parts)
+d.CSIFlexLoop.Label='CSI B3 to IMX219 - formed strip'
+assert abs(length-500)<.001
+d.CSIFlexLoop.addProperty('App::PropertyLength','DevelopedLength').DevelopedLength=length
+def inspect(d):
+ exec(Path('tools/check-vision.FCMacro').read_text(),{'assembly':d})
+ check=[d.Camera,d.ToF,d.Light,d.Surround]+d.VisionMounts.Group
+ bad=[]
+ for i,o in enumerate(check):
+  if not o.Shape.isValid():print('INVALID',o.Name);bad.append(o.Name)
+  for other in d.Objects:
+   if other.TypeId!='Part::Feature' or other in check[:i+1]:continue
+   if not o.Shape.BoundBox.intersect(other.Shape.BoundBox):continue
+   for t in other.Shape.Solids:
+    if o.Shape.BoundBox.intersect(t.BoundBox):
+     q=o.Shape.common(t)
+     if q.Volume>.001:
+      print('HIT',o.Name,other.Name,round(q.Volume,3),q.BoundBox,flush=True)
+      bad.append(o.Name)
+ for o in (d.Camera,d.ToF,d.Light):
+  gap=o.Shape.Solids[0].distToShape(d.Surround.Shape)[0]
+  print('DIST',o.Name,gap,flush=True)
+  assert gap<.001
+ print('DIST solids',len(d.Surround.Shape.Solids),flush=True)
+ assert not bad and len(d.Surround.Shape.Solids)==1
+d.recompute()
+inspect(d)
+p=str(out/'domino-p4-amplifier.FCStd')
+d.saveAs(p)
+A.closeDocument(d.Name)
+d=A.openDocument(p)
+inspect(d)
+print('PASS Vision',flush=True)

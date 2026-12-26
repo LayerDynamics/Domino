@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+case "$*" in
+ --ready|--frame) exec ./companionctl "$1" ;;
+ "Domino, look at me"|"Domino look at me") exec ./companionctl greet ;;
+ *) echo "Unsupported command" >&2; exit 2 ;;
+esac

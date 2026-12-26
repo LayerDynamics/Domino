@@ -1,0 +1,126 @@
+"""FreeCADCmd, repository root. Set P4_OUT to an empty export directory."""
+import FreeCAD as A, Part, MeshPart, Mesh, os
+V=A.Vector
+out=os.environ['P4_OUT']
+d=A.openDocument(os.path.abspath('mechanical/domino-p4-chassis.FCStd'))
+target=out+'/domino-p4-carrier.FCStd'
+def box(x,y,z,w,l,h):
+    return Part.makeBox(w,l,h,V(x,y,z))
+def pin(x,y,z,r,h):
+    return Part.makeCylinder(r,h,V(x,y,z))
+def put(name,s,group='Bolts'):
+    o=d.addObject('Part::Feature',name)
+    o.Shape=s
+    o.addProperty('App::PropertyString','Finish').Finish='metal' if group=='Bolts' else 'graphite'
+    getattr(d,group).addObject(o)
+    return o
+def overlap(a,b):
+    return sum(abs(s.Volume) for s in a.common(b).Solids)
+def check(a,b,label):
+    if a.BoundBox.intersect(b.BoundBox):
+        v=overlap(a,b)
+        if v>.001:raise ValueError((label,v))
+def screw(tag,x,y,face,length,r,up=True):
+    # Simplified tapped-thread core and head envelope, no thread helix.
+    h,rad,root=(2,2.85,1.22) if r==1.5 else (1.6,1.9,.82)
+    z=face if up else face-length
+    return put(tag,pin(x,y,z,root,length).fuse(pin(x,y,face-h if up else face,rad,h)))
+q=d.UNO.Shape.copy()
+assert len(q.Solids)==128
+q.translate(V(-102.5-q.optimalBoundingBox(False).XMin,0,0))
+d.UNO.Shape=q
+pcb=max(q.Solids,key=lambda s:s.Volume)
+top=max(pcb.Faces,key=lambda f:(round(f.Area,3),f.CenterOfMass.z))
+mounts=[w.BoundBox.Center for w in top.Wires if abs(w.BoundBox.XLength-3.2)<.01]
+assert len(mounts)==4
+print('mounts',mounts,flush=True)
+tray=box(-106,-70.5,10,74.5,56.5,5.5)
+tray=tray.makeFillet(2,[e for e in tray.Edges if e.BoundBox.ZLength>5])
+# Access both lower board-to-board connectors from the detached carrier.
+for x in (-90.29,-43.43):
+    tray=tray.cut(box(x-3,-63,9,6,41.5,8))
+for y in (-62,-49,-36):
+    tray=tray.cut(box(-79,y,9,26,8,8))
+for p in mounts:
+    tray=tray.fuse(pin(p.x,p.y,15.5,2.15,6.5)).cut(pin(p.x,p.y,11,.85,12))
+    screw('BoardM2x10',p.x,p.y,23,10,1,False)
+# Integral pull and connector guard. Open upper notch avoids a bridge over USB.
+lip=box(-110,-70,10,6,56,25)
+lip=lip.makeFillet(1.8,[e for e in lip.Edges if e.BoundBox.ZLength>20])
+lip=lip.cut(box(-111,-40,18,9,18,19))
+lip=lip.cut(box(-111,-63,18,9,17,19))
+tray=tray.fuse(lip)
+pan=d.Pan.Shape
+for x in (-84,-49):
+    y=-46
+    pan=pan.cut(pin(x,y,5,1.7,6))
+    tray=tray.cut(pin(x,y,9,1.3,6))
+    screw('TrayM3x8',x,y,6,8,1.5)
+d.BoardTray.Shape=tray.removeSplitter()
+slot=box(-115,-71.5,9,30,59,30)
+d.Wrap.Shape=d.Wrap.Shape.cut(slot)
+# Two flat-printed side trusses, bolted to existing lid pattern and base.
+for x,tag in [(-82,'Left'),(82,'Right')]:
+    def bar(p,q,w):
+        a,b=[V(x-5,*u) for u in (p,q)]
+        n=V(0,a.z-b.z,b.y-a.y)
+        n.normalize()
+        n=n*(w/2)
+        return Part.Face(Part.makePolygon([a+n,b+n,b-n,a-n,a+n])).extrude(V(10,0,0))
+    frame=box(x-5,-68,69,10,140,12)
+    for y in (-5,45):
+        frame=frame.fuse(box(x-5,y-5,10,10,10,61))
+        pan=pan.cut(pin(x,y,5,1.7,6))
+        screw('FrameM3x12',x,y,6,12,1.5)
+    for a,b in [((-5,39),(-61,71)),((-5,17),(45,71)),((45,39),(65,71))]:
+        frame=frame.fuse(bar(a,b,6))
+    for y in (-5,45):frame=frame.cut(pin(x,y,9,1.3,12))
+    for y in (-62,65):
+        frame=frame.cut(pin(x,y,71,1.3,11))
+        screw('LidM3x12',x,y,85,12,1.5,False)
+    put(tag+'Frame',frame.removeSplitter(),'Ground')
+d.Pan.Shape=pan
+d.recompute()
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+parts=[o for o in d.Objects if o.TypeId=='Part::Feature']
+new=[o for o in parts if o.Name.startswith(('BoardM2','TrayM3','FrameM3','LidM3','LeftFrame','RightFrame','BoardTray','UNO'))]
+assert len(new)==18
+for i,o in enumerate(new):
+    for b in parts:
+        if b not in new[i:]:check(o.Shape,b.Shape,(o.Name,b.Name))
+# Clearance prism for the complete disconnected drawer and board screws.
+sweep=box(-194,-70.5,10,162.5,56.5,25.1)
+for o in parts:
+    if o.Name.startswith(('BoardM2','TrayM3','BoardTray','UNO')):continue
+    check(sweep,o.Shape,('withdrawal',o.Name))
+plug=box(-135,-39.1428,19.5,32.49,16,10)
+for o in parts:check(plug,o.Shape,('USB',o.Name))
+for x,y in [(-84,-46),(-49,-46)]+[(i,j) for i in (-82,82) for j in (-5,45)]:
+    # Validate full pan annulus under head and a straight driver approach.
+    ring=pin(x,y,6,2.85,4).cut(pin(x,y,6,1.71,4))
+    assert overlap(d.Pan.Shape,ring)>.999*ring.Volume,(x,y,'incomplete seat')
+    for o in parts:check(pin(x,y,-35,3,38.99),o.Shape,('tool',x,y,o.Name))
+for o in parts:
+    if o.Name.startswith(('BoardM2','BoardTray','UNO')):
+        b=o.Shape.optimalBoundingBox(False)
+        assert b.XMax<=-31.49 and b.YMin>=-70.51 and b.YMax<=-13.99 and b.ZMax<38.99
+print('USB plug envelope and driver paths clear',flush=True)
+assert overlap(sweep,box(-105,-45,15,2,6,6))>1
+print('Rejected blocked exit',flush=True)
+for name in ['Pan','BoardTray','LeftFrame','RightFrame','Wrap']:
+    a=getattr(d,name).Shape.copy()
+    assert len(a.Solids)==1 and a.isValid(),name
+    if name.endswith('Frame'):a.rotate(V(),V(0,1,0),90)
+    if name=='Pan':a.rotate(V(),V(1,0,0),180)
+    a.translate(V(-a.BoundBox.Center.x,-a.BoundBox.Center.y,-a.BoundBox.ZMin))
+    m=MeshPart.meshFromShape(Shape=a,LinearDeflection=.05,AngularDeflection=.18,Relative=False)
+    m.removeDuplicatedPoints()
+    m.removeDuplicatedFacets()
+    path=out+'/'+name+'.stl'
+    m.write(path)
+    read=Mesh.Mesh(path)
+    print(name,read.BoundBox,read.isSolid(),flush=True)
+    assert read.isSolid() and read.countComponents()==1,name
+print('PASS UNO and frame clear',target,flush=True)

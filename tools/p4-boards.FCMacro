@@ -1,0 +1,63 @@
+"""P4 upright fit from populated KiCad STEP exports. Units mm."""
+import Part, FreeCAD as A,os
+V=A.Vector
+root=os.path.abspath('mechanical')
+d=A.openDocument(root+'/domino-p4-wired.FCStd')
+grp=d.addObject('App::DocumentObjectGroup','Distribution')
+def add(name,s):
+    obj=d.addObject('Part::Feature',name)
+    obj.Shape=s
+    grp.addObject(obj)
+for name,loc in [('Torso',V(52,58,18)),('Head',V(-65,44,231))]:
+    s=Part.read(root+'/stock/P4-boards/'+name+'.step')
+    print('CHECK',name,len(s.Solids),s.optimalBoundingBox(False),flush=True)
+    for j in sorted(s.Solids,key=lambda x:-x.Volume)[:7]:print('SOLID',j.optimalBoundingBox(False),flush=True)
+    if name=='Head':s.rotate(V(),V(1,0,0),90)
+    s.translate(loc)
+    add(name+'Board',s)
+# KiCad axes map +Y to -Y on the tray and -Z at the rear of the head.
+for name,points,direction in [('Pan',[V(55.5,54,18),V(73,10,18)],V(0,0,-1)),('Bonnet',[V(-44,44,219),V(-62,44,190)],V(0,1,0))]:
+    obj=d.getObject(name)
+    shape=obj.Shape
+    for pt in points:
+        ray=Part.makeLine(pt,pt+direction*32)
+        depth=ray.common(shape)
+        print('DEPTH',name,pt,depth.BoundBox,flush=True)
+        stem=Part.makeCylinder(2.6,32,pt,direction)
+        body=stem.cut(shape)
+        boss=min(body.Solids,key=lambda x:x.distToShape(Part.Vertex(pt))[0])
+        if name=='Pan':boss=Part.makeCylinder(2.6,8,pt,direction)
+        bore=Part.makeCylinder(.85,6.5,pt,direction)
+        shape=shape.fuse(boss.cut(bore)).removeSplitter()
+    assert shape.isValid() and len(shape.Solids)==1,name
+    obj.Shape=shape
+d.recompute()
+target=os.path.join(os.getenv('P4_OUT',root),'domino-p4-boards.FCStd')
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+hits=[]
+for board in d.Distribution.Group:
+    assert len(board.Shape.Solids)=={'HeadBoard':6,'TorsoBoard':7}[board.Name]
+
+    s=board.Shape
+    for o in d.Objects:
+        if o.TypeId!='Part::Feature' or board==o:continue
+        if s.BoundBox.intersect(o.Shape.BoundBox) and s.optimalBoundingBox(False).intersect(o.Shape.optimalBoundingBox(False)):
+            v=s.common(o.Shape).Volume
+            if v>.001:hits.append((board.Name,o.Name,round(v,3)))
+# Straight insertion reserves past each connector housing, no wire bend included.
+for name,holes in [('HeadBoard',[(7,5,6),(7,13,5),(7,21,5),(7,29,5),(13,37,2)]),('TorsoBoard',[(10,35,3),(10,28,3),(10,20,3),(18,4,2)])]:
+    for x,y,count in holes:
+        if name=='HeadBoard':
+            slot=Part.makeBox(4+2*(count-1),10,5,V(-65+x-2,26.4,231-y-2.5))
+        else:
+            slot=Part.makeBox(11 if count==3 else 6,5,10,V(52+x-(3 if count==3 else 2),58-y-2.5,25.6))
+        for obj in d.Objects:
+            if obj.TypeId!='Part::Feature' or obj.Name==name:continue
+            if slot.BoundBox.intersect(obj.Shape.BoundBox):
+                v=slot.common(obj.Shape).Volume
+                if v>.001:hits.append(("INSERT",name,x,y,obj.Name,round(v,3)))
+print('HITS',hits,flush=True)
+if hits:raise RuntimeError('PCB collision')
+print('READBACK',target,flush=True)

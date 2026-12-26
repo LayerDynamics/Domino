@@ -1,0 +1,63 @@
+"""Cable-level host and PD nets, plus access to the UNO receptacle face."""
+import os, FreeCAD as A, Part, xml.etree.ElementTree as ET
+from pathlib import Path
+xml,=Path(os.environ['DOMINO_CHECK_DIR']).glob('connectors.*/system.xml')
+tree=ET.parse(xml)
+assert Path(tree.findtext('design/source')).resolve()==Path('electronics/DominoP4/DominoP4.kicad_sch').resolve()
+for name,refs in [('HOST_LINK',['J311','J312']),('PD_CABLE',['J309','J310'])]:
+    net,=tree.findall(f"nets/net[@name='/Host and media/{name}']")
+    def valid():
+        return sorted((n.get('ref'),n.get('pin')) for n in net.findall('node'))==[(r,'1') for r in refs]
+    assert valid()
+    for n in net.findall('node'):
+        ref=n.get('ref')
+        n.set('ref','OPEN')
+        assert not valid()
+        n.set('ref',ref)
+    assert valid()
+    print('UNO connector',name,refs,'disconnected_rejected=2',flush=True)
+for rev in ('wired','inlet','amplifier','vision-j1'):
+    d=A.openDocument(str(Path('mechanical/domino-p4-'+rev+'.FCStd').resolve()))
+    boxes=[s.optimalBoundingBox(False) for s in d.UNO.Shape.Solids if s.BoundBox.XMin<-95]
+    b,=[b for b in boxes if b.XMin<-100 and 8<b.YLength<10 and 2.9<b.ZLength<3.1]
+    # Straight projection of socket outline only. No allowance for plug overmold.
+    path=Part.makeBox(20,b.YLength,b.ZLength,A.Vector(b.XMin-20,b.YMin,b.ZMin))
+    def blocked(s):
+        return path.BoundBox.intersect(s.BoundBox) and path.common(s).Volume>.001
+    hits=[o.Name for o in d.Objects if o.TypeId=='Part::Feature' and blocked(o.Shape)]
+    assert blocked(path.copy())
+    print('UNO connector',d.FileName,'socket_mm',b,'projection_hits',hits,flush=True)
+    for o in (d.UNO,d.ASX00083):
+        print(o.Name,'tray_gap_mm',o.Shape.distToShape(d.BoardTray.Shape)[0],flush=True)
+        if rev in ('amplifier','vision-j1'):
+            gap=min(w.Shape.distToShape(o.Shape)[0] for w in d.AmplifierHarness.Group
+                    if w.Name in ('AmpWire1','AmpWire2'))
+            print(f'wire_clearance_mm={gap:.3f} UNO connector assembly {o.Name}',flush=True)
+            assert gap>.001
+    # Bound the usable rectangular opening without assuming an overmold size.
+    # Exclude the host from the test so mating face contact is permitted.
+    def obstructed(extra):
+        probe=Part.makeBox(20,b.YLength+2*extra,b.ZLength+2*extra,
+                           A.Vector(b.XMin-20,b.YMin-extra,b.ZMin-extra))
+        return [o.Name for o in d.Objects if o.TypeId=='Part::Feature' and o.Name!='UNO'
+                and probe.BoundBox.intersect(o.Shape.BoundBox) and probe.common(o.Shape).Volume>.001]
+    lo,hi=0.,32.
+    assert obstructed(hi)
+    for _ in range(12):
+        mid=(lo+hi)/2
+        if obstructed(mid):hi=mid
+        else:lo=mid
+    print(f'UNO connector radial_margin_mm={lo:.3f} limit={obstructed(hi)}',flush=True)
+    assert not hits
+    if rev in ('amplifier','vision-j1'):
+        for x in (-90.2905,-43.4275):
+            approach=Part.makeBox(6.5,39.5,45.99,A.Vector(x-3.25,-62.0713,-20))
+            obstacles=[o.Name for o in d.Objects if o.TypeId=='Part::Feature'
+                       and o.Name not in ('UNO','ASX00083')
+                       and approach.BoundBox.intersect(o.Shape.BoundBox)
+                       and approach.common(o.Shape).Volume>.001]
+            print('UNO connector underside_x_mm=',x,'obstructions=',obstacles,flush=True)
+            assert not obstacles
+        print(f'UNO connector centered_opening_mm={b.YLength+2*lo:.3f}x{b.ZLength+2*lo:.3f} depth_mm=20',flush=True)
+    A.closeDocument(d.Name)
+print('DONE uno socket outline only',flush=True)

@@ -1,0 +1,179 @@
+import FreeCAD as A,Part,Mesh,MeshPart,os,math
+V=A.Vector
+X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
+out=os.environ['P4_OUT']
+src='mechanical/stock/P4-harness/'
+def box(x,y,z,w,l,h):return Part.makeBox(w,l,h,V(x-w/2,y-l/2,z))
+def cyl(x,y,z,r,h):return Part.makeCylinder(r,h,V(x,y,z))
+def common(a,b):
+    return sum(abs(k.Volume) for k in a.common(b).Solids) if a.BoundBox.intersect(b.BoundBox) else 0
+def add(name,s,col='graphite',group='Harness'):
+    o=d.addObject('Part::Feature',name)
+    o.Shape=s
+    o.addProperty('App::PropertyString','Finish').Finish=col
+    getattr(d,group).addObject(o)
+    return o
+def board(d):
+    return sorted([s.optimalBoundingBox(False) for s in d.UNO.Shape.Solids if s.BoundBox.ZMin<17.01 and s.BoundBox.YLength>38],key=lambda b:b.XMin)
+d=A.openDocument(os.path.abspath('mechanical/domino-p4-carrier.FCStd'))
+for name in ('Harness','MatingStudy'):d.addObject('App::DocumentObjectGroup',name)
+pan=d.Pan.Shape
+tray=d.BoardTray.Shape
+for o in [o for o in d.Objects if o.Name.startswith('TrayM3')]:
+    p=o.Shape.BoundBox.Center
+    x=-83 if p.x<-60 else -50.5
+    pan=pan.fuse(cyl(p.x,p.y,6,1.71,4)).cut(cyl(x,p.y,5,1.7,6))
+    tray=tray.fuse(cyl(p.x,p.y,10,1.31,5)).cut(cyl(x,p.y,9,1.3,6))
+    o.Placement=A.Placement(V(x-p.x,0,0),A.Rotation()).multiply(o.Placement)
+media=Part.read(src+'ASX00083-step.step')
+assert len(media.Solids)==128
+for j,b in enumerate(board(d)):
+    x,y=b.Center.x,b.Center.y
+    h=Part.makeCompound(media.Solids[125-3*j:128-3*j])
+    mid=media.Solids[125-3*j].optimalBoundingBox(False).Center
+    h.translate(V(x-mid.x,y-mid.y,10.5))
+    aperture=box(x,y,-1,7.2,40.2,17)
+    assert common(pan,aperture)>500
+    pan=pan.cut(aperture)
+    tray=tray.cut(aperture)
+    add('FTSHApproach'+str(j),h,'metal','MatingStudy')
+d.Pan.Shape=pan.removeSplitter()
+d.BoardTray.Shape=tray.removeSplitter()
+def savecheck():
+    global d
+    target=out+'/domino-p4-harness'+suffix+'.FCStd'
+    d.recompute()
+    d.saveAs(target)
+    A.closeDocument(d.Name)
+    d=A.openDocument(target)
+    for b,o in zip(board(d),d.MatingStudy.Group):
+        x,y=b.Center.x,b.Center.y
+        tool=box(x,y,-15,6.5,39.5,31.99)
+        for t in d.Objects:
+            if t.TypeId!='Part::Feature' or t in d.MatingStudy.Group:continue
+            v=common(t.Shape,tool)
+            if v>.001:raise ValueError(('port',t.Name,v))
+        assert common(o.Shape,tool)>.999*o.Shape.Volume
+        print('port header clear',x,y,flush=True)
+    assert len(board(d))==len(d.MatingStudy.Group)==2
+    print('PASS ports',flush=True)
+pads=Part.read(src+'5413Pad.step')
+pins=Part.read(src+'5413Pin.step')
+def shift(s,x,y,z):
+    t=s.copy()
+    t.translate(V(x,y,z))
+    return t
+def bare(a):
+    result=Part.Shape()
+    result.importBrepFromString(a.exportBrepToString())
+    return result
+def pose(s):
+    t=s.copy()
+    t.rotate(V(),Z,angle)
+    t.translate(V(0,dy,dz))
+    return t
+def boss(x,y,z):
+    return cyl(x,y,z,2.7,2).fuse(cyl(x,y,z+2,1.22,8))
+def dock(upper):
+    x,y,z=(33,31,155) if upper else (33,65,67)
+    low=151 if upper else 10
+    tag='Head' if upper else 'Base'
+    def install(n,s,col='clay'):
+        return add(tag+n,pose(s) if upper else s,col)
+    a=pads.copy()
+    a.rotate(V(),X,180)
+    install('Pads5413',shift(a,x,y,z+9.1),'black')
+    install('Pins5413',shift(pins,x,y,z),'black')
+    # Pads fitted from below against a lip. Two back windows expose solder cups.
+    bridge=box(x if upper else 35,y,z+5.1,38 if upper else 34,10,6).cut(box(x,y,z+5,20.5,4.6,4.1)).cut(box(x,y,z+9,14,5,4))
+    base=d.Bonnet.Shape if upper else d.Pan.Shape
+    for i in (-1,1):
+        u=35.5 if not upper and i==-1 else x+i*15.5
+        if not upper and i==-1:
+            bridge=bridge.fuse(box(42,y,10,20,10,8))
+        else:
+            bridge=bridge.fuse(box(u,y,low,7,10,z+5.1-low))
+        bridge=bridge.cut(cyl(u,y,low-1,1.3,10))
+        base=base.cut(cyl(u,y,low-10,1.7,12))
+        install('Screw',boss(u,y,low-6),'metal')
+        if upper:
+            base=base.cut(box(u,y,151,7.5,10.5,6)).fuse(box(u,y,147,7,10,4).cut(cyl(u,y,146,1.7,6)))
+            base=base.cut(cyl(u,y,140,3,7))
+    if upper:
+        d.Bonnet.Shape=pose(base.cut(box(16.5,41,140,21,7.5,22)).cut(box(x,y,140,23.6,8.6,16)).removeSplitter())
+    else:d.Pan.Shape=base
+    install('Dock',bridge.removeSplitter())
+    # Moving plug grip, with a comb to support each insulated lead.
+    grip=box(x,y,z-6,22.8,7.6,10).cut(box(x,y,z-.01,20.5,4.6,5))
+    for i in range(-2,3):
+        grip=grip.cut(cyl(x+i*2.54,y,z-7,.78,8)).cut(cyl(x+i*2.54,y,z-2.25,1.12,3))
+    install('Grip',grip,'orange')
+def loom(x,back,front,r,start,end,length=None):
+    rad=(back-front)/2
+    tip=V(x,front,end)
+    tip=V(tip.x*math.cos(math.radians(angle))-tip.y*math.sin(math.radians(angle)),tip.x*math.sin(math.radians(angle))+tip.y*math.cos(math.radians(angle))+dy,end+dz)
+    def curve(t):
+        c=Part.BezierCurve()
+        c.setPoles([V(x,front,t),V(x,front,t+(tip.z-t)*.44),tip-V(0,0,(tip.z-t)*.44),tip])
+        return c.toShape()
+    def size(t):return start-t+math.pi*rad+curve(t).Length
+    t=rad+41
+    if length:
+        for _ in range(9):t+=(size(t)-length)/2
+        assert abs(size(t)-length)<.01
+    assert t<start-1 and t-rad-r>10,(t,rad,start)
+    p=V(x,back,start)
+    q=V(x,back,t)
+    path=Part.Wire([Part.makeLine(p,q),Part.Arc(q,V(x,front+rad,t-rad),V(x,front,t)).toShape(),curve(t)])
+    a=path.makePipeShell([Part.Wire([Part.makeCircle(r,p,Z)])],True,False)
+    assert a.isValid() and len(a.Solids)==1
+    return a,path.Length
+def harness():
+    dock(False)
+    dock(True)
+    for i in range(-2,3):
+        s,l=loom(33+i*2.54,65,31,.56,65.25,153.25,lengths.get(i))
+        lengths[i]=l
+        add('AuxLead'+str(i+2),s,'orange')
+    for tag,x,r in [('Video',23.5,2.2),('Touch',9,1.6),('Camera',18,2),('Audio',13.5,1.5)]:
+        s,l=loom(x,83,41,r,71,167,lengths.get(tag))
+        lengths[tag]=l
+        add(tag+'Channel',s,'clay')
+    # Split media dressing comb. A shallow wire slot and a separately removable back.
+    comb=box(16,83,66,28,9,5)
+    for x,r in [(23.5,2.2),(9,1.6),(18,2),(13.5,1.5)]:
+        comb=comb.cut(cyl(x,83,65,r+.35,7))
+    # A pair of lacing notches at the ends retain a tie around the breakout.
+    for x in [5,28]:comb=comb.cut(box(x,83,65,1.8,4,7))
+    add('MediaCombFront',comb.common(box(16,80.7,65,32,4.5,7)),'orange')
+    add('MediaCombRear',comb.common(box(16,85.3,65,32,4.5,7)),'orange')
+    print('loop mm',lengths,flush=True)
+def inspect():
+    print('check harness',angle,dz,flush=True)
+    errors=[]
+    for i,o in enumerate(d.Harness.Group):
+        if not o.Shape.isValid():errors.append(o.Name)
+        for t in d.Objects:
+            if t.TypeId!='Part::Feature' or t in d.Harness.Group[i:]:continue
+            v=common(t.Shape,o.Shape)
+            if v>.001:errors.append((o.Name,t.Name,round(v,3)))
+    if errors:print('FAIL',errors,flush=True)
+    return errors
+lengths={}
+err=[]
+for suffix,angle,dy,dz in [('',0,0,0),('-sleep',0,0,-52),('-look',12,-20,-20)]:
+    if suffix:
+        donor=A.openDocument(os.path.abspath('mechanical/domino-p4'+suffix+'.FCStd'))
+        for o in donor.Objects:
+            if o.TypeId=='Part::Feature' and o.Name not in ('UNO','BoardTray','Pan','Wrap','Bonnet'):
+                d.getObject(o.Name).Shape=bare(o.Shape)
+        A.closeDocument(donor.Name)
+        for o in list(d.Harness.Group):d.removeObject(o.Name)
+        d.Pan.Shape=originalPan
+        d.Bonnet.Shape=originalHead
+    else:originalPan,originalHead=bare(d.Pan.Shape),bare(d.Bonnet.Shape)
+    harness()
+    savecheck()
+    err+=inspect()
+assert not err,err
+print('PASS harness',flush=True)

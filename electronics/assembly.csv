@@ -1,0 +1,132 @@
+Board,Ref,Schematic value,Footprint,Part or holder from schematic or P4 BOM,Selection
+Module,J1,PICO 2  1-20,Connector_PinSocket_2.54mm:PinSocket_1x20_P2.54mm_Vertical,PPTC201LFBN-RC,verified
+Module,J2,PICO 2  40-21,Connector_PinSocket_2.54mm:PinSocket_1x20_P2.54mm_Vertical,PPTC201LFBN-RC,verified
+Module,J3,C6  J1,Connector_PinSocket_2.54mm:PinSocket_1x16_P2.54mm_Vertical,PPTC161LFBN-RC,verified
+Module,J4,C6  J3,Connector_PinSocket_2.54mm:PinSocket_1x16_P2.54mm_Vertical,PPTC161LFBN-RC,verified
+Module,J5,UNDERSIDE,Connector_PinHeader_1.27mm:PinHeader_2x10_P1.27mm_Vertical,GRPB102VWVN-RC,verified
+Module,J6,ODD EDGE,Domino:Castellated_1x10_P2.54mm,,PCB feature
+Module,J7,EVEN EDGE,Domino:Castellated_1x10_P2.54mm,,PCB feature
+Socket,J1,CONTROL,Connector_PinSocket_1.27mm:PinSocket_2x10_P1.27mm_Vertical,NPPN102BFCN-RC,verified
+Socket,J2,BACKPLANE,Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical,SBH11-PBPC-D10-ST-BK,verified
+Backplane,C1,10u 16V X7R,Capacitor_SMD:C_1206_3216Metric,CL31B106KOHNNNE,verified
+Backplane,C2,10u 16V X7R,Capacitor_SMD:C_1206_3216Metric,CL31B106KOHNNNE,verified
+Backplane,C3,10u 16V X7R,Capacitor_SMD:C_1206_3216Metric,CL31B106KOHNNNE,verified
+Backplane,C4,100n,Capacitor_SMD:C_0805_2012Metric,CL21B104KBCNNNC,verified
+Backplane,C5,100n,Capacitor_SMD:C_0805_2012Metric,CL21B104KBCNNNC,verified
+Backplane,D1,SMBJ5.0A,Diode_SMD:D_SMB,SMBJ5.0A,verified
+Backplane,F1,157 CTRL (1A),Fuse:Fuseholder_Littelfuse_Nano2_157x,0157001.DRT (holder 0157000 + fuse 0451001.MRL 1A),verified
+Backplane,F2,157 SYS (3A),Fuse:Fuseholder_Littelfuse_Nano2_157x,0157003.DRT (holder 0157000 + fuse 0451003.MRL 3A),verified
+Backplane,J1,CONTROL,Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical,SBH11-PBPC-D10-ST-BK,verified
+Backplane,J2,SYSTEM,Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical,SBH11-PBPC-D10-ST-BK,verified
+Backplane,J3,ROBOTICS,Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical,SBH11-PBPC-D10-ST-BK,verified
+Backplane,J4,DEBUG RX ONLY,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,PREC002SAAN-RC,verified
+Backplane,J5,I2C SENSOR,Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical,PREC004SAAN-RC,verified
+Backplane,J6,5V IN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+Backplane,J7,CONTROL VIN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+Backplane,J8,SYSTEM VIN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+Backplane,Q1,BSC028N06LS3,Package_TO_SOT_SMD:TDSON-8-1,BSC028N06LS3,verified
+Backplane,Q2,BSC028N06LS3,Package_TO_SOT_SMD:TDSON-8-1,BSC028N06LS3,verified
+Backplane,U1,LM74700QDBVRQ1,Package_TO_SOT_SMD:SOT-23-6,LM74700QDBVRQ1,verified
+Backplane,U2,LM74700QDBVRQ1,Package_TO_SOT_SMD:SOT-23-6,LM74700QDBVRQ1,verified
+RoboticsCarrier,C1,100n,Capacitor_SMD:C_0805_2012Metric,CL21B104KBCNNNC,verified
+RoboticsCarrier,C2,100n,Capacitor_SMD:C_0805_2012Metric,CL21B104KBCNNNC,verified
+RoboticsCarrier,C3,100n,Capacitor_SMD:C_0805_2012Metric,CL21B104KBCNNNC,verified
+RoboticsCarrier,C4,100n,Capacitor_SMD:C_0805_2012Metric,CL21B104KBCNNNC,verified
+RoboticsCarrier,D1,SS34,Diode_SMD:D_SMA,SS34-E3/61T,verified
+RoboticsCarrier,D2,SS34,Diode_SMD:D_SMA,SS34-E3/61T,verified
+RoboticsCarrier,J1,BP03 CTRL,Connector_IDC:IDC-Header_2x10_P2.54mm_Vertical,SBH11-PBPC-D10-ST-BK,verified
+RoboticsCarrier,J2,SYSTEM TAP,Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical,PREC003SAAN-RC,verified
+RoboticsCarrier,J3,I2C,Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical,PREC004SAAN-RC,verified
+RoboticsCarrier,J4,SPI,Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical,PREC006SAAN-RC,verified
+RoboticsCarrier,J5,PWM,Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical,PREC003SAAN-RC,verified
+RoboticsCarrier,J6,HOME,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,PREC002SAAN-RC,verified
+RoboticsCarrier,J7,FAULT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,PREC002SAAN-RC,verified
+RoboticsCarrier,J8,TORSO TTL,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,B2B-PH-K-S,verified
+RoboticsCarrier,J9,5V FUSED,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+RoboticsCarrier,J10,TORSO OUT,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+RoboticsCarrier,K1,G2RL-1-E-DC5,Relay_THT:Relay_SPDT_Omron_G2RL-1-E,G2RL-1-E-DC5,verified
+RoboticsCarrier,Q1,AO3400A,Package_TO_SOT_SMD:SOT-23,AO3400A,verified
+RoboticsCarrier,R1,10k,Resistor_SMD:R_0805_2012Metric,RC0805FR-0710KL,verified
+RoboticsCarrier,R2,10k,Resistor_SMD:R_0805_2012Metric,RC0805FR-0710KL,verified
+RoboticsCarrier,R3,10k,Resistor_SMD:R_0805_2012Metric,RC0805FR-0710KL,verified
+RoboticsCarrier,R4,10k,Resistor_SMD:R_0805_2012Metric,RC0805FR-0710KL,verified
+RoboticsCarrier,R5,330,Resistor_SMD:R_0805_2012Metric,RC0805FR-07330RL,verified
+RoboticsCarrier,R6,10k,Resistor_SMD:R_0805_2012Metric,RC0805FR-0710KL,verified
+RoboticsCarrier,R7,100k,Resistor_SMD:R_0805_2012Metric,RC0805FR-07100KL,verified
+RoboticsCarrier,R8,4k7,Resistor_SMD:R_0805_2012Metric,RC0805FR-074K7L,verified
+RoboticsCarrier,R9,4k7,Resistor_SMD:R_0805_2012Metric,RC0805FR-074K7L,verified
+RoboticsCarrier,R10,10k,Resistor_SMD:R_0805_2012Metric,RC0805FR-0710KL,verified
+RoboticsCarrier,U1,SN74LVC1G126DBV,Package_TO_SOT_SMD:SOT-23-5,SN74LVC1G126DBVR,verified
+RoboticsCarrier,U2,SN74LVC1G125DBV,Package_TO_SOT_SMD:SOT-23-5,SN74LVC1G125DBVR,verified
+RoboticsCarrier,U3,SN74LVC1G08DBV,Package_TO_SOT_SMD:SOT-23-5,SN74LVC1G08DBVR,verified
+RoboticsCarrier,U4,SN74LVC1G97DBVR,Package_TO_SOT_SMD:SOT-23-6,SN74LVC1G97DBVR,verified
+Power,D501,SMBJ15A,Diode_SMD:D_SMB,SMBJ15A,verified
+Power,D502,SMBJ5.0A,Diode_SMD:D_SMB,SMBJ5.0A,verified
+Power,F501,4A MINI,Fuse:Fuseholder_Blade_Mini_Keystone_3568,3568 + 0297004.WXNV (4A MINI),verified
+Power,F502,7.5A MINI,Fuse:Fuseholder_Blade_Mini_Keystone_3568,3568 + 029707.5WXNV (7.5A MINI),verified
+Power,F503,2A MINI,Fuse:Fuseholder_Blade_Mini_Keystone_3568,3568 + 0297002.WXNV (2A MINI),verified
+Power,J501,12V IN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal",1715022,verified
+Power,J502,BUCK VIN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal",1715022,verified
+Power,J503,BUCK OUT 5V,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal",1715022,verified
+Power,J504,ACTUATORS,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal",1715022,verified
+Power,J505,AUDIO,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal",1715022,verified
+CutLoop,D601,1N4007,Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal,1N4007-E3/54,verified
+CutLoop,D602,1N4007,Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal,1N4007-E3/54,verified
+CutLoop,D603,1N4007,Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal,1N4007-E3/54,verified
+CutLoop,D604,SS34,Diode_SMD:D_SMA,SS34-E3/61T,verified
+CutLoop,F601,500mA,Fuse:Fuse_Littelfuse-NANO2-451_453,0453.500MR,verified
+CutLoop,J601,5V IN,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+CutLoop,J602,5V OUT,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+CutLoop,J603,DRY LOOP,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+CutLoop,J604,STOP NC,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+CutLoop,J605,RESET NC,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+CutLoop,J606,RESET NO,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",1715721,verified
+CutLoop,K601,G2RL-1-E-DC5,Relay_THT:Relay_SPDT_Omron-G2RL-1-E,G2RL-1-E-DC5,verified
+CutLoop,K602,G6K-2P DC5,Relay_THT:Relay_DPDT_Omron-G6K-2P,G6K-2P DC5,verified
+CutLoop,K603,G6K-2P DC5,Relay_THT:Relay_DPDT_Omron-G6K-2P,G6K-2P DC5,verified
+Torso,C101,470u 10V,Capacitor_THT:CP_Radial_D8.0mm_P3.50mm,EEUFR1A471,verified
+Torso,C102,10u 16V X7R,Capacitor_SMD:C_0805_2012Metric,CL21B106KOQNNNE,verified
+Torso,C103,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B104KO8NNNC,verified
+Torso,D101,PESD5V0U1BA,Diode_SMD:D_SOD-323,PESD5V0U1BA,verified
+Torso,H101,M2,MountingHole:MountingHole_2.2mm_M2,,PCB feature
+Torso,H102,M2,MountingHole:MountingHole_2.2mm_M2,,PCB feature
+Torso,J101,F2 5V IN  1-  2+,"TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal",1715022,verified
+Torso,J102,M1 FRONT,Connector_JST:JST_EH_B3B-EH-A_1x03_P2.50mm_Vertical,B3B-EH-A,verified
+Torso,J103,M2 REAR,Connector_JST:JST_EH_B3B-EH-A_1x03_P2.50mm_Vertical,B3B-EH-A,verified
+Torso,J104,M3 YAW,Connector_JST:JST_EH_B3B-EH-A_1x03_P2.50mm_Vertical,B3B-EH-A,verified
+Torso,J105,TTL  1 RTN  2 DATA,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,B2B-PH-K-S,verified
+Torso,R101,33R 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0733RL,verified
+FrontPanel,C1,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B104KO8NNNC,verified
+FrontPanel,C2,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B104KO8NNNC,verified
+FrontPanel,C3,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B104KO8NNNC,verified
+FrontPanel,C4,10n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B103KO8NNNC,verified
+FrontPanel,C5,10n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B103KO8NNNC,verified
+FrontPanel,C6,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B104KO8NNNC,verified
+FrontPanel,C7,4.7u 16V X7R,Capacitor_SMD:C_0603_1608Metric,CL10B475KO8NQNC,verified
+FrontPanel,D1,PESD3V3L1BA,Diode_SMD:D_SOD-323,PESD3V3L1BA,verified
+FrontPanel,D2,PESD3V3L1BA,Diode_SMD:D_SOD-323,PESD3V3L1BA,verified
+FrontPanel,D3,PESD3V3L1BA,Diode_SMD:D_SOD-323,PESD3V3L1BA,verified
+FrontPanel,D4,PESD3V3L1BA,Diode_SMD:D_SOD-323,PESD3V3L1BA,verified
+FrontPanel,D5,PESD3V3L1BA,Diode_SMD:D_SOD-323,PESD3V3L1BA,verified
+FrontPanel,H1,M2.5,MountingHole:MountingHole_2.7mm_M2.5,,PCB feature
+FrontPanel,H2,M2.5,MountingHole:MountingHole_2.7mm_M2.5,,PCB feature
+FrontPanel,J1,I2C_IN,Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,B4B-XH-A,verified
+FrontPanel,J2,BTN_L,Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,B2B-XH-A,verified
+FrontPanel,J3,BTN_R,Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,B2B-XH-A,verified
+FrontPanel,J4,ROTARY,Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical,B5B-XH-A,verified
+FrontPanel,R1,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R2,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R3,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R4,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R5,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R6,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R7,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,R8,1k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-071KL,verified
+FrontPanel,R9,1k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-071KL,verified
+FrontPanel,R10,1k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-071KL,verified
+FrontPanel,R11,1k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-071KL,verified
+FrontPanel,R12,1k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-071KL,verified
+FrontPanel,R13,10k 1%,Resistor_SMD:R_0603_1608Metric,RC0603FR-0710KL,verified
+FrontPanel,TP1,INT,TestPoint:TestPoint_Pad_D1.0mm,,PCB feature
+FrontPanel,TP2,RST,TestPoint:TestPoint_Pad_D1.0mm,,PCB feature
+FrontPanel,U1,MCP23008-E/SO,Package_SO:SOIC-18W_7.5x11.6mm_P1.27mm,MCP23008-E/SO,verified

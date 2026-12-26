@@ -1,0 +1,35 @@
+"""Make a working open torso without changing the donor."""
+import FreeCAD as A, os, traceback
+from pathlib import Path
+assert os.environ.get('P4_BATCH')=='1'
+out=Path(os.environ['P4_OUT'])
+dst=out/'open.FCStd'
+with (out/'p4-open.log').open('w') as f:
+ try:
+    d=A.openDocument(os.environ['P4_SOURCE'])
+    print([o.Name for o in d.Housing.Group],file=f)
+    for n in ['Wrap','IOPanel','ServiceLid','Rim']+[o.Name for o in d.Objects if o.Name.startswith('LidM3')]:
+        if d.getObject(n):d.removeObject(n)
+    d.recompute()
+    if A.GuiUp:
+        import FreeCADGui as G
+        G.activeDocument().activeView().viewAxonometric()
+        G.activeDocument().activeView().fitAll()
+    d.saveAs(str(dst))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(dst))
+    assert not d.getObject('Wrap') and d.Pan.Shape.isValid() and d.LeftFrame.Shape.isValid()
+    print('Reopened open chassis',len(d.Objects),file=f)
+    for name in ('Rotary','Switch004','Stem004','PianoKey','Dial','Fascia'):
+        a=d.getObject(name).Shape.copy()
+        a.translate(A.Vector(0,89,-49))
+        a.rotate(A.Vector(),A.Vector(1,0,0),20)
+        print(name,a.optimalBoundingBox(False),file=f)
+        for i,s in enumerate(a.Solids):
+            b=s.optimalBoundingBox(False)
+            if b.YMin<1 or name=='Switch004':print(i,b,file=f)
+ except:
+    traceback.print_exc(file=f)
+    f.flush()
+    os._exit(1)
+os._exit(0)

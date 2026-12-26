@@ -1,0 +1,85 @@
+"""Trace actual board nets plus removable leads without parallel logical shortcuts."""
+import FreeCAD as A,Part,csv,os,xml.etree.ElementTree as ET
+from pathlib import Path
+root=Path('electronics/DominoP4').resolve()
+xml,=Path(os.environ['DOMINO_CHECK_DIR']).glob('connectors.*/system.xml')
+tree=ET.parse(xml)
+assert Path(tree.findtext('design/source')).resolve()==root/'DominoP4.kicad_sch'
+def groups(edges):
+    lookup={}
+    for a,b in edges:
+        net=lookup.get(a,{a})|lookup.get(b,{b})
+        for c in net:lookup[c]=net
+    return set(map(frozenset,lookup.values()))
+def read(file):
+    with file.open() as f:return [(a,b) for a,b,_ in list(csv.reader(f))[1:]]
+leads=[(a,b) for a,b in read(root/'mates.csv') if a.startswith(('J20','J6.','J7.'))]
+leads.extend((a,b) for a,b in read(root/'Power/harness.csv') if a.startswith('J505.'))
+edges=[]
+for n in tree.findall('nets/net'):
+    name=n.get('name')
+    if name.startswith(('/Head distribution/','/Host and media/DSP_','/L_','/R_')):
+        pts=[p.get('ref')+'.'+p.get('pin') for p in n.findall('node')]
+        edges.extend(zip(pts,pts[1:]))
+paths=['J5.2 J201.1 J202.1 J203.1 J6.1 J7.1 J7.6',
+       'J505.2 J13.2 J205.2 J201.2 J202.2 J203.2 J204.2 J4.11 J5.1 J6.2 J6.6 J7.2 J8.2',
+       'J505.1 J13.1 J205.1 J204.1 J8.1',
+       'J4.10 J201.3 J202.3 J203.3 J204.3 J6.3 J7.3 J8.3',
+       'J4.12 J201.5 J202.5 J203.5 J204.4 J6.5 J7.5 J8.4',
+       'J4.2 J201.4 J202.4 J203.4 J6.4 J7.4','J4.1 J201.6 J204.5 J8.5']
+paths += [f'J307.{i} J308.{i}' for i in range(1,5)]
+paths += [f'J{j}.{i} J{j+2}.{i}' for i in (1,2) for j in (9,10)]
+wanted={frozenset(p.split()) for p in paths}
+links=edges+leads
+assert groups(links)==wanted
+for i in range(len(links)):
+    assert groups(links[:i]+links[i+1:])!=wanted
+# CSV mating pairs alone can create a terminal absent from the KiCad export.
+from itertools import combinations
+contacts=set().union(*wanted)
+def exported():
+    return [p.get('ref')+'.'+p.get('pin') for p in tree.findall('nets/net/node')]
+nodes={p.get('ref')+'.'+p.get('pin'):p for p in tree.findall('nets/net/node')}
+assert all(exported().count(c)==1 for c in contacts)
+for c in sorted(contacts):
+    node=nodes[c]
+    ref=node.get('ref')
+    node.set('ref','OPEN')
+    try:
+        assert not contacts.issubset(exported())
+    finally:
+        node.set('ref',ref)
+assert contacts.issubset(exported())
+shorts=0
+for left,right in combinations(wanted,2):
+    for a in left:
+        for b in right:
+            assert groups(links+[(a,b)])!=wanted
+            shorts+=1
+print(f'contacts_checked={len(contacts)} KiCad audio connector groups={len(wanted)} leads={len(leads)} disconnected_edges_rejected={len(links)} shorts_rejected={shorts}',flush=True)
+for rev in ('wired','inlet','amplifier','vision-j1'):
+    d=A.openDocument(str(Path(f'mechanical/domino-p4-{rev}.FCStd').resolve()))
+    print('audio connector',d.FileName,flush=True)
+    if rev=='vision-j1':
+        for lead in (d.TouchTail,d.VideoTail):
+            gap=d.AudioTail.Shape.distToShape(lead.Shape)[0]
+            print(f'AudioTail {lead.Name} surface_gap_mm={gap:.6f}',flush=True)
+            assert gap>.001,lead.Name
+    for a,b in [('AudioChannel','AudioTail'),('AudioTail','MCHStreamerLiteEnvelope'),
+                ('MCHStreamerLiteEnvelope','HeadBoard'),('MicL','HeadBoard'),('MicR','HeadBoard'),
+                ('Amplifier','HeadBoard'),('Amplifier','OvalL'),('Amplifier','OvalR')]:
+        if d.getObject(b) is None:
+            assert rev=='wired' and b=='HeadBoard'
+            print('audio connector missing board for',a,flush=True)
+            continue
+        gap=d.getObject(a).Shape.distToShape(d.getObject(b).Shape)[0]
+        print(f'{a}_{b}_body_gap_mm={gap:.3f}',flush=True)
+    if rev in ('amplifier','vision-j1'):
+        print('audio_parts',[(o.Name) for o in d.Audio.Group],flush=True)
+        for i in (1,2):
+            chain=[d.getObject(n+str(i)).Shape for n in ('AmpWire','PHCore','PHContact')]
+            chain.append(d.HeadBoard.Shape)
+            for label,left,right in zip(('wire_core','core_contact','contact_board'),chain,chain[1:]):
+                print(f'J205.{i} {label}_gap_mm={left.distToShape(right)[0]:.5f}',flush=True)
+    A.closeDocument(d.Name)
+print('DONE audio inventory only',flush=True)

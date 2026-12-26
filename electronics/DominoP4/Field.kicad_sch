@@ -1,0 +1,2641 @@
+(kicad_sch
+	(version 20250610)
+	(generator "konnect")
+	(generator_version "10.0")
+	(uuid "a527b1b9-66e9-491c-a996-2f28cdc1c2c6")
+	(paper "A4")
+	(lib_symbols
+		(symbol "DominoInterfaces:ExternalPort_01x01"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "ExternalPort_01x01"
+				(at 0 -2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "system harness remote"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "ExternalPort_01x01_1_1"
+				(rectangle
+					(start -1.27 1.27)
+					(end 1.27 -1.27)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "DominoInterfaces:ExternalPort_01x03"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "ExternalPort_01x03"
+				(at 0 -5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "system harness remote"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "ExternalPort_01x03_1_1"
+				(rectangle
+					(start -1.27 3.81)
+					(end 1.27 -3.81)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "DominoInterfaces:ExternalPort_01x02"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 2.54 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "ExternalPort_01x02"
+				(at 0 -5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "system harness remote"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "ExternalPort_01x02_1_1"
+				(rectangle
+					(start -1.27 1.27)
+					(end 1.27 -3.81)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "DominoInterfaces:RemoteFuse"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "F"
+				(at 2.032 0 90)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "RemoteFuse"
+				(at -1.905 0 90)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at -1.778 0 90)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "System map only. Fuse installed on Power board at the reference in Value."
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "system harness remote"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "RemoteFuse_0_1"
+				(rectangle
+					(start -0.762 -2.54)
+					(end 0.762 2.54)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0 2.54)
+						(xy 0 -2.54)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "RemoteFuse_1_1"
+				(pin passive line
+					(at 0 3.81 270)
+					(length 1.27)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 0 -3.81 90)
+					(length 1.27)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
+	(no_connect
+		(at 167.64 38.1)
+		(uuid "12d230e8-9382-4558-99ca-3cf94845f438")
+	)
+	(label "DXL_USB"
+		(at 45.72 38.1 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ed57b593-f362-414b-8a02-398a568c8873")
+	)
+	(label "DXL_USB"
+		(at 106.68 38.1 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "60793377-5fe8-42bb-b956-d3500d3265eb")
+	)
+	(label "BUS_GND"
+		(at 167.64 35.56 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "104a5de0-d2c4-40cc-88d4-0c1871959064")
+	)
+	(label "BUS_GND"
+		(at 228.6 38.1 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fa1cba46-271b-4a49-9d6c-5ae686166198")
+	)
+	(label "BUS_TTL"
+		(at 167.64 40.64 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "db17f62d-fb8d-4b3f-92c7-9896347ba5d5")
+	)
+	(label "BUS_TTL"
+		(at 228.6 40.64 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "2344b1f0-40ff-4784-8d68-29bdbae75b82")
+	)
+	(label "F2_OUT"
+		(at 167.64 106.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "288245bf-5da2-4f9d-9252-20856095f337")
+	)
+	(label "F2_OUT"
+		(at 228.6 109.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "8024e426-a4d8-4fe8-88b0-9cca17e048db")
+	)
+	(label "F2_RETURN"
+		(at 167.64 109.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ea0bae0c-88d1-459d-83a5-5a7de29fd75f")
+	)
+	(label "F2_RETURN"
+		(at 228.6 106.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "765bd469-427f-4678-9c39-ec8f170e499b")
+	)
+	(label "DC_COMMON"
+		(at 106.68 143.51 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fa893470-0373-43ed-99de-2b2545a99520")
+	)
+	(label "DC_COMMON"
+		(at 167.64 143.51 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "223154a9-d1db-455a-8bfb-693e15d535ab")
+	)
+	(label "DC_COMMON"
+		(at 228.6 143.51 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "91575429-5184-4061-b158-6e9c22b2896c")
+	)
+	(label "BUCK_OUT"
+		(at 167.64 140.97 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "16eee07e-07e6-4348-b1e9-3b5fa844c286")
+	)
+	(label "BUCK_OUT"
+		(at 228.6 140.97 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "edb6e0ef-161b-4aea-8d31-cfda3e5e3cf1")
+	)
+	(label "M1_RTN"
+		(at 45.72 69.85 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "2164a1b7-6b73-4060-af34-fbb45c0d25df")
+	)
+	(label "M1_RTN"
+		(at 106.68 69.85 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "bfcf187e-a544-4b56-8cb8-8458ceef1875")
+	)
+	(label "M1_VDD"
+		(at 45.72 72.39 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "52fbb726-94a4-4eef-8c71-4844b6c0fdeb")
+	)
+	(label "M1_VDD"
+		(at 106.68 72.39 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "47748afe-6a1d-4150-88ba-367692773379")
+	)
+	(label "M1_DATA"
+		(at 45.72 74.93 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ab8922f4-9b1a-40e3-bb77-5e1dd5fc48d2")
+	)
+	(label "M1_DATA"
+		(at 106.68 74.93 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "982ca68d-4228-4c34-a8be-bd62ca597337")
+	)
+	(label "M2_RTN"
+		(at 167.64 69.85 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "00f8ce7c-9e0d-482f-9cbe-2039eed190b4")
+	)
+	(label "M2_RTN"
+		(at 228.6 69.85 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "cd1be8cd-1046-4551-93e6-db34b25d9703")
+	)
+	(label "M2_VDD"
+		(at 167.64 72.39 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "6b52df5d-5d25-43e6-bb78-87308e074669")
+	)
+	(label "M2_VDD"
+		(at 228.6 72.39 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "6de3b527-69a3-414b-bfb1-1bd00bc41977")
+	)
+	(label "M2_DATA"
+		(at 167.64 74.93 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "4724665a-29c7-4d5c-8531-fb8ca6646ad6")
+	)
+	(label "M2_DATA"
+		(at 228.6 74.93 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "b7041d79-ccf7-4721-b977-89c422e97226")
+	)
+	(label "M3_RTN"
+		(at 45.72 104.14 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "185a8676-850f-4630-a636-833e274e10ec")
+	)
+	(label "M3_RTN"
+		(at 106.68 104.14 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ee118b0d-1a73-4cc0-85f5-edd9612eb359")
+	)
+	(label "M3_VDD"
+		(at 45.72 106.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "036af125-9eb0-4d3a-8b76-e3ec258ddf44")
+	)
+	(label "M3_VDD"
+		(at 106.68 106.68 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "758c450f-4ef2-4daf-9425-a862e16266c9")
+	)
+	(label "M3_DATA"
+		(at 45.72 109.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e02a6192-ffd8-4d8c-810b-dec1a2aa4693")
+	)
+	(label "M3_DATA"
+		(at 106.68 109.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "d2002a00-69f8-474b-9c97-fc64414b286d")
+	)
+  (text "P4    /    Cable ends    •    Leave U2D2 pin 2 open    •    J101 is ground first    •    Verify polarity unpowered"
+    (at 23 17 0)
+    (effects (font (size 1.6 1.6)) (justify left))
+    (uuid "6f1a4d78-576c-4fdd-83cc-c4a4f51a3dfc")
+  )
+	(label "AUX12"
+		(at 106.680 140.970 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "3a318188-d662-4fe8-bc83-243c09037294")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 233.680 121.920 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "dd33ac55-425e-4c37-b02b-4c0be60eae48")
+		(property "Reference" "J423"
+			(at 233.680 119.380 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "From J804"
+			(at 233.680 127.000 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 233.680 121.920 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 233.680 121.920 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 233.680 121.920 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J423")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "DC_COMMON"
+		(at 228.600 121.920 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "1d5e6d11-8eed-4019-9a7e-ce4dac20c0fb")
+	)
+	(label "AUX12"
+		(at 228.600 124.460 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "8c8068d5-b9d0-4873-be11-a470d3d5912d")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 39.370 140.970 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "a235298b-b555-4ef6-9d6a-a2548ac6853a")
+		(property "Reference" "J417"
+			(at 39.370 138.430 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Split FT"
+			(at 39.370 146.050 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 39.370 140.970 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 39.370 140.970 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 39.370 140.970 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J417")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FT_IN"
+		(at 34.290 140.970 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "0841f4f1-4d5c-4535-83ae-d27dc5e61579")
+	)
+	(label "FT_RTN"
+		(at 34.290 143.510 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "89dce3be-195f-4161-84e4-f6d3dd53c49f")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:RemoteFuse")
+		(at 57.150 139.700 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "8c4b6e74-a661-46e3-87bd-45089ba99f1e")
+		(property "Reference" "F401"
+			(at 59.182 139.700 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "FT 4A"
+			(at 55.245 139.700 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 57.150 139.700 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 57.150 139.700 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Fuse installed on Power board at the reference in Value."
+			(at 57.150 139.700 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "F401")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FT_IN"
+		(at 57.150 135.890 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "ea92dcc5-b5d1-4603-9f61-46cd2b63918e")
+	)
+	(label "FT_OUT"
+		(at 57.150 143.510 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "6f10b0c2-00c9-4933-a0f9-1b3b088c70e9")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 83.820 140.970 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f3248576-4c6b-4f9e-a415-5ee69023284c")
+		(property "Reference" "J422"
+			(at 83.820 138.430 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J501"
+			(at 83.820 146.050 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 83.820 140.970 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 83.820 140.970 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 83.820 140.970 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J422")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FT_OUT"
+		(at 78.740 140.970 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "47bea183-6334-47f0-beb8-bd8e981f9bc2")
+	)
+	(label "FT_RTN"
+		(at 78.740 143.510 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "2caaece5-7b84-4e1a-9270-fcc2b3364cf4")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 39.370 161.290 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "6010ae7f-f41b-4dd2-8492-15e26f86089a")
+		(property "Reference" "J418"
+			(at 39.370 158.750 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Split FM"
+			(at 39.370 166.370 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 39.370 161.290 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 39.370 161.290 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 39.370 161.290 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J418")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FM_IN"
+		(at 34.290 161.290 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "40dd2ce0-b982-4436-a787-d71394f90107")
+	)
+	(label "FM_RTN"
+		(at 34.290 163.830 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "278b5c64-b462-4519-a5cb-fcf960c55829")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:RemoteFuse")
+		(at 57.150 160.020 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "296c1cb5-a5ea-4cc8-a3a8-db88ff0afd02")
+		(property "Reference" "F402"
+			(at 59.182 160.020 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "FM 4A"
+			(at 55.245 160.020 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 57.150 160.020 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 57.150 160.020 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Fuse installed on Power board at the reference in Value."
+			(at 57.150 160.020 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "F402")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FM_IN"
+		(at 57.150 156.210 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "16a463b4-c694-4ff2-89ed-46e310462983")
+	)
+	(label "FM_OUT"
+		(at 57.150 163.830 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "825af879-23e5-49e3-b019-d46f1fe49292")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 83.820 161.290 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "aa3bc064-9aed-4839-98fc-82774ceab7ba")
+		(property "Reference" "J420"
+			(at 83.820 158.750 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J702"
+			(at 83.820 166.370 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 83.820 161.290 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 83.820 161.290 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 83.820 161.290 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J420")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FM_RTN"
+		(at 78.740 161.290 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "fbaa8b29-634a-4443-9d30-96a7dcc1f562")
+	)
+	(label "FM_OUT"
+		(at 78.740 163.830 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "75d37cbd-a6a5-4ce2-9ff4-fc8e098e58e7")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 39.370 181.610 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "26a03349-c667-40b5-8a42-edaf847ac5f5")
+		(property "Reference" "J419"
+			(at 39.370 179.070 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Split FH"
+			(at 39.370 186.690 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 39.370 181.610 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 39.370 181.610 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 39.370 181.610 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J419")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FH_IN"
+		(at 34.290 181.610 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "9c8e2947-abfb-4671-ae08-ac36f0fba98a")
+	)
+	(label "FH_RTN"
+		(at 34.290 184.150 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "08dde65f-ac5c-4018-9cf0-bf447d5f87ef")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:RemoteFuse")
+		(at 57.150 180.340 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "1749abb7-c5f9-446e-b45d-d2892e85587c")
+		(property "Reference" "F403"
+			(at 59.182 180.340 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "FH 4A"
+			(at 55.245 180.340 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 57.150 180.340 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 57.150 180.340 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Fuse installed on Power board at the reference in Value."
+			(at 57.150 180.340 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "F403")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FH_IN"
+		(at 57.150 176.530 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2e5200ca-0cac-4fc2-8ca0-8b50962b8b25")
+	)
+	(label "FH_OUT"
+		(at 57.150 184.150 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "69bd200d-4f74-4c64-bc02-a6a1c5ef61d1")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 83.820 181.610 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "ebaa3c3b-35c8-469f-825c-de51ece59d4d")
+		(property "Reference" "J421"
+			(at 83.820 179.070 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J801"
+			(at 83.820 186.690 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 83.820 181.610 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 83.820 181.610 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 83.820 181.610 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J421")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "FH_RTN"
+		(at 78.740 181.610 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "c56b73d0-8b71-4677-aef7-c6fd53eccf80")
+	)
+	(label "FH_OUT"
+		(at 78.740 184.150 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "7273e16e-390e-4442-a647-b617affc760a")
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x01")
+		(at 50.8 38.1 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "d0ddc90d-d756-42da-8286-cc4b3a69e248")
+		(property "Reference" "J401"
+			(at 50.8 35.56 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "A8355 USB-C DATA"
+			(at 50.8 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 50.8 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 50.8 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 50.8 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J401")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x01")
+		(at 111.76 38.1 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "4ffd9cfb-229f-46c2-95e7-07d15f4e5023")
+		(property "Reference" "J402"
+			(at 111.76 35.56 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "U2D2 Type-C"
+			(at 111.76 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 111.76 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 111.76 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 111.76 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J402")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 172.72 38.1 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "a0af2f9e-6aac-4164-b1d2-c095a7575769")
+		(property "Reference" "J403"
+			(at 172.72 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "U2D2 TTL"
+			(at 172.72 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 172.72 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 172.72 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 172.72 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J403")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 233.68 38.1 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "bb358cf2-e3b6-4497-9dc5-ff4383e755b1")
+		(property "Reference" "J404"
+			(at 233.68 35.56 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J105 PH"
+			(at 233.68 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 233.68 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 233.68 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 233.68 38.1 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J404")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 50.8 72.39 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "94106a72-157d-4f5f-80bf-e29bbcac1ca7")
+		(property "Reference" "J405"
+			(at 50.8 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J102"
+			(at 50.8 77.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 50.8 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 50.8 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 50.8 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J405")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 111.76 72.39 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "d7ab241b-78c6-4834-a486-0fd71c7153bb")
+		(property "Reference" "J406"
+			(at 111.76 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M1 XL330"
+			(at 111.76 77.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 111.76 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 111.76 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 111.76 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J406")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 172.72 72.39 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "315f1be8-8f82-4862-8d54-2376cd7c0a05")
+		(property "Reference" "J407"
+			(at 172.72 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J103"
+			(at 172.72 77.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 172.72 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 172.72 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 172.72 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J407")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 233.68 72.39 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "e384d253-93c6-4722-afb8-e1cd64d393c6")
+		(property "Reference" "J408"
+			(at 233.68 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M2 XL330"
+			(at 233.68 77.47 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 233.68 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 233.68 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 233.68 72.39 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J408")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 50.8 106.68 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "846a5a9c-db3d-4a9b-8faa-5e22a6f08849")
+		(property "Reference" "J409"
+			(at 50.8 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J104"
+			(at 50.8 111.76 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 50.8 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 50.8 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 50.8 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J409")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x03")
+		(at 111.76 106.68 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "82010bca-c4f2-425a-886e-3429ad0b5b3d")
+		(property "Reference" "J410"
+			(at 111.76 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M3 XL330"
+			(at 111.76 111.76 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 111.76 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 111.76 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 111.76 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J410")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 172.72 106.68 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "c533d11f-aa74-42ef-96a1-f1dcd3363378")
+		(property "Reference" "J411"
+			(at 172.72 104.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "J504 cable"
+			(at 172.72 111.76 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 172.72 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 172.72 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 172.72 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J411")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 233.68 106.68 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "7e14fe97-0120-445d-a955-3be7955555aa")
+		(property "Reference" "J412"
+			(at 233.68 104.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "To J101"
+			(at 233.68 111.76 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 233.68 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 233.68 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 233.68 106.68 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J412")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 111.76 140.97 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "947a4690-9548-448b-a79f-a7c7279cf2cf")
+		(property "Reference" "J414"
+			(at 111.76 138.43 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Pololu VIN GND"
+			(at 111.76 146.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 111.76 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 111.76 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 111.76 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J414")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 172.72 140.97 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "641f93f3-9571-44e7-a917-a66f50342747")
+		(property "Reference" "J415"
+			(at 172.72 138.43 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Pololu VOUT GND"
+			(at 172.72 146.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 172.72 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 172.72 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 172.72 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J415")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "DominoInterfaces:ExternalPort_01x02")
+		(at 233.68 140.97 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f348ebb5-5ea8-453f-b8c2-25b65d5d5ccd")
+		(property "Reference" "J416"
+			(at 233.68 138.43 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "NO JUMPER"
+			(at 233.68 146.05 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 233.68 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 233.68 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "System map only. Mating contacts on the equipment or cable identified by Value."
+			(at 233.68 140.97 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "DominoP4"
+				(path "/1709c88f-0f1d-44b5-931c-236dcda25405/535c454a-4e5d-4e09-b3b7-dce344743f9b"
+					(reference "J416")
+					(unit 1)
+				)
+			)
+		)
+	)
+)

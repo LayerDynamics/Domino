@@ -1,0 +1,6 @@
+from,to,route,wire
+AC1.L,PSU.TB1.1,ACBranchWire0,18 AWG 3 mm OD
+AC1.N,PSU.TB1.2,ACBranchWire1,18 AWG 3 mm OD
+AC1.PE,PSU.TB1.3,ACBranchWire2,18 AWG 3 mm OD green/yellow
+PSU.DC.3,Split.POS,DCTrunkPositive,12 AWG 2.70 mm envelope
+PSU.DC.2,Split.RET,DCTrunkReturn,12 AWG 2.70 mm envelope

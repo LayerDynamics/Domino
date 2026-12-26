@@ -1,0 +1,69 @@
+"""Power deck, upright pose. Run from the project root in FreeCADCmd."""
+import FreeCAD as A,Part,os
+V=A.Vector
+root=os.path.abspath('mechanical')
+target=os.path.join(os.getenv('P4_OUT',root),'domino-p4-power.FCStd')
+d=A.openDocument(root+'/domino-p4-boards.FCStd')
+s=Part.read(root+'/stock/P4-boards/Power.step')
+assert len(s.Solids)==10
+s.rotate(V(),V(0,0,1),90)
+s.translate(V(-75,1,60))
+p=d.Pan.Shape
+for y in (4,64):
+    base=V(-59,y,9.5)
+    pedestal=Part.makeCone(5,3,9,base).fuse(Part.makeCylinder(3,41.5,V(-59,y,18.5)))
+    assert p.common(pedestal).Volume>0
+    p=p.fuse(pedestal).cut(Part.makeCylinder(.85,10,V(-59,y,51)))
+assert p.isValid() and len(p.Solids)==1
+d.Pan.Shape=p
+board=d.addObject('Part::Feature','PowerBoard')
+board.Shape=s
+d.Distribution.addObject(board)
+# Separate dimensional proxies for replaceable hardware. No vendor STEP implied.
+def hardware(name,label,shape):
+    o=d.addObject("Part::Feature",name)
+    o.Label=label
+    o.Shape=shape
+    d.Distribution.addObject(o)
+for y in (4,64):
+    screw=Part.makeCylinder(1,8,V(-59,y,53.51)).fuse(Part.makeCylinder(1.9,1.6,V(-59,y,61.51)))
+    hardware("PowerScrew","M2 x 8 nominal thread envelope",screw)
+for y,ref in [(11.96,'F501 4 A'),(35.96,'F502 7.5 A'),(53.96,'F503 2 A')]:
+    hardware("MiniFuse",ref+" body only (drawing envelope)",Part.makeBox(3.8,10.9,8.8,V(-68.2,y-5.45,68.965)))
+d.recompute()
+def check(d):
+    board=d.PowerBoard
+    assert len(board.Shape.Solids)==10
+    def hits(s,ignore=()):
+        return [o.Name for o in d.Objects if o.TypeId=='Part::Feature' and o.Name not in ignore
+                and s.BoundBox.intersect(o.Shape.BoundBox) and s.common(o.Shape).Volume>.001]
+    screws=tuple(o.Name for o in d.Distribution.Group if o.Name.startswith("PowerScrew"))
+    fuses=tuple(o.Name for o in d.Distribution.Group if o.Name.startswith("MiniFuse"))
+    assert len(screws)==2 and len(fuses)==3
+    for key in fuses:
+        assert not hits(d.getObject(key).Shape,(key,))
+    for key in screws:
+        assert not hits(d.getObject(key).Shape,(key,'Pan'))
+    issues=hits(board.Shape,('PowerBoard',))
+    for y in (4,64):
+        issues+=hits(Part.makeCylinder(1,3,V(-59,y,60)),screws)
+        issues+=hits(Part.makeCylinder(2.3,47,V(-59,y,61.55)),screws+('ServiceLid',))
+        issues+=hits(Part.makeCylinder(2.99,49,V(-59,y,10)),screws+('Pan',))
+    for y in (12,36,54):
+        # Reserve space over holder and check lid-off extraction.
+        issues+=hits(Part.makeBox(7,16,10,V(-70,y-8,69)),fuses)
+        issues+=hits(Part.makeBox(7,16,32,V(-70,y-8,79)),('ServiceLid',))
+    for y in (7,19,33,45,57):
+        for dy in (0,5):
+            issues+=hits(Part.makeCylinder(2.25,38,V(-51,y+dy,75.5)),('ServiceLid',))
+            issues+=hits(Part.makeCylinder(1.75,12,V(-46.3,y+dy,68),V(1,0,0)))
+    print('POWER conflicts',issues,flush=True)
+    assert not issues
+    assert 'PowerBoard' in hits(Part.makeCylinder(2,5,V(-51,7,60)))
+check(d)
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+check(d)
+print('PASS P4 POWER-FIT poses_checked=1 solids=10 terminal_paths=10 fuse_spaces=3',flush=True)
+A.closeDocument(d.Name)

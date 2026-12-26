@@ -1,0 +1,141 @@
+# Static virtual work at saved poses only. mm, grams, newtons, N mm.
+import FreeCAD as A, Part, os, math,csv
+V=A.Vector
+G=.00980665
+components={'Yaw':18,'Camera':4,'Light':1.9,'ToF':1.8,'MicL':1,'MicR':1,'OvalL':3,'OvalR':3,'Amplifier':3.5}
+def props(o):
+    if o.Name in cache:return cache[o.Name]
+    solids=o.Shape.Solids
+    v=sum(s.Volume for s in solids)
+    cache[o.Name]=v/1000,sum((s.CenterOfMass*s.Volume for s in solids),V())/v
+    return cache[o.Name]
+def total(rows):
+    m=sum(a for a,p in rows)
+    return m,sum((p*a for a,p in rows),V())/m
+def cross(a,b):return a.y*b.z-a.z*b.y
+def result(d,display,loom):
+    wrist=d.CarrierPin.Shape.BoundBox.Center
+    E=[o.Shape.BoundBox.Center for o in (d.FrontElbow,d.RearElbow)]
+    B=[V(0,t,26) for t in (-24,24)]
+    r=[p-q for p,q in zip(E,B)]
+    u=[(wrist-p)/60 for p in E]
+    det=cross(*u)
+    assert abs(det)>.1
+    # d wrist Z / d input angle, mm per radian
+    J=[-u[1].y*cross(r[0],u[0])/det,u[0].y*cross(r[1],u[1])/det]
+    # n_i = vertical load share along each upper link per unit vertical load
+    n=[-u[1].y/det,u[0].y/det]
+    assert abs(sum(n[i]*u[i].z for i in range(2))-1)<1e-7
+    head=[];payload=[];details=[];moving=[];extra=[0.,0.]
+    for group in ['Cabinet','Screen','Audio','Vision','Crown','Bolts','Motors','Pins','FiveBar','Bearings','Retainers','Leveling','Spacers','Washers','AxialStops','Counterbalance']:
+        if not hasattr(d,group):continue
+        for o in getattr(d,group).Group:
+            k=o.Name
+            if group=='Counterbalance' and not k.endswith('DrivePin'):continue
+            if k.startswith(('Drive','FootBolt','PostBolt','CapBolt','HornBolt')) or 'Stub' in k or k in ('PostSleeve','Datum'):continue
+            v,p=props(o)
+            rho=1.07 if group in ('FiveBar','Retainers') or k in ('Bonnet','Cassette','ShadowLip','Surround') else 2.7 if group in ('FiveBar','Crown','Retainers','Spacers') or k in ('Bell','Follower','Reference') else 7.9
+            m=display if k=='Waveshare' else components.get(k,v*rho)
+            if group in ('Cabinet','Screen','Vision','Audio') or k.startswith(('Plate','YawM','HeadM')):
+                head.append((m,p));payload.append((m,p));role='head'
+            elif group in ('Crown','Motors') or (group=='Bolts' and 'Keeper' not in k) or k.startswith(('Carrier','FrontWrist','RearWrist','FrontBearing0','RearBearing0','FrontRod0','RearRod0')):
+                payload.append((m,p));role='carrier'
+            else:
+                i=0 if k.startswith('Front') else 1
+                role='link'
+                # Offset parallel bars share endpoint velocities.
+                if k in ('FrontCrank','RearCrank','Reference') or 'CrankKeeper' in k or k.endswith('DrivePin'):
+                    extra[i]+=m*G*(p.y-B[i].y)
+                elif k in ('FrontRod','RearRod','Follower'):
+                    h=12 if k=='Follower' else 0
+                    f=((p.y-E[i].y)*u[i].y+(p.z+h-E[i].z)*u[i].z)/60
+                    for j in range(2):extra[j]+=m*G*f*J[j]
+                    extra[i]+=m*G*(1-f)*r[i].y
+                else:extra[i]+=m*G*r[i].y
+            moving.append((m,p))
+            details.append([d.Label,k,role,v,m,p.x,p.y,p.z])
+    # Installed hardware only. Effective densities (g/cm3) are estimates.
+    if hasattr(d,'HeadBoard'):
+        for o in [d.HeadBoard]+[x for x in d.Harness.Group if x.Name.startswith('Head')]:
+            rho=1.07 if o.Name in ('HeadGrip','HeadDock') else 7.9 if o.Name.startswith('HeadScrew') else 2.0
+            v,p=props(o)
+            mass=v*rho
+            head.append((mass,p));payload.append((mass,p));moving.append((mass,p))
+            details.append([d.Label,o.Name,'head',v,mass,p.x,p.y,p.z])
+            print('installed',o.Name,round(mass,3),flush=True)
+    if loom:
+        q=wrist+V(0,-25,80)
+        payload.append((loom,q));moving.append((loom,q))
+    if not hasattr(d,'Cabinet'):
+        for key,weight,center in rotated[suffix[5:]]:
+            weight=display if key=="Waveshare" else weight
+            head.append((weight,center));payload.append((weight,center));moving.append((weight,center))
+    hm,hp=total(head);m,p=total(payload);mm,_=total(moving)
+    T=[m*G*j+e for j,e in zip(J,extra)]
+    # Rear leveling system transmits pitch moment through 12 mm vertical spacing.
+    moment=m*G*abs(p.y-wrist.y)
+    tie=moment/(12*abs(u[1].y))
+    ref=moment*34/(12*abs(r[1].y))
+    print('mass',d.Label,display,round(hm,2),'CG',tuple(round(x,2) for x in hp-wrist),'payload',round(m,2),tuple(round(x,2) for x in p-wrist),'moving',round(mm,2),'J',*[round(x,2) for x in J],'torque',*[round(x,2) for x in T],'N',*[round(m*G*x,2) for x in n],'tie/ref',round(tie,2),round(ref,2),flush=True)
+    # Nominal catalog rate and first-order angular take-up for the two leg gaps.
+    springs=[]
+    for tag in ('Front','Rear'):
+        coil=getattr(d,tag+'Spring')
+        setting=coil.PreloadDeg
+        takeup=sum(math.degrees(math.atan2(coil.Shape.distToShape(getattr(d,tag+end).Shape)[0],arm))
+                   for end,arm in [('DrivePin',8.5),('IndexPin',10 if setting in (41,50) else 14.8)])
+        springs.append(1.58*(coil.DeflectionDeg-takeup))
+    residual=[abs(x)-b for x,b in zip(T,springs)]
+    print(f"pose={suffix or 'upright'} display_g={display} loom_g={loom} mass_g={hm:.2f} CG_mm={hp.x:.2f},{hp.y:.2f},{hp.z:.2f} moving_g={mm:.2f} torque_Nmm={T[0]:.2f},{T[1]:.2f} assisted_peak_Nmm={max(map(abs,residual)):.2f}",flush=True)
+    wire=32*max(springs)/(math.pi*1.143**3)*(4*8.9**2-8.9-1)/(4*8.9*(8.9-1))
+    # Static screening, twice gravity. Explicit allowances for other linkage mass.
+    link=(mm-m)*G
+    peak=2*(max(abs(t) for t in n)*m*G+tie+ref+link)
+    sec6=math.pi*(6**4-3**4)/(32*6)
+    pin=peak*10/ sec6
+    wrist_stress=2*(max(n)*m*G+tie+link)*16/sec6
+    transfer=max(2*f.Surface.Radius for f in d.TransferPin.Shape.Faces
+                 if isinstance(f.Surface,Part.Cylinder) and f.BoundBox.XLength>8)
+    assert abs(transfer-5)<.001
+    rocker=2*(tie*8+ref*4.75+link*8)/(math.pi*transfer**3/32)
+    rod=peak/(7*10.5)
+    eye=peak/(2*(10-8.5)*7)
+    buckling=math.pi**2*68000*(6.6*3**3/12)/(60**2)
+    print('assist',*[round(v,2) for v in springs],'net',*[round(v,2) for v in residual],'springMPa',round(wire),'2g MPa rear/wrist/transfer/rod/eye',*[round(v,2) for v in [pin,wrist_stress,rocker,rod,eye]],'buckling N',round(buckling),'peak N',round(peak,2),flush=True)
+    # Additional local screens for the datum, crank and pivot load path.
+    datum=2*(ref+link)*3.25/(math.pi*4**3/32)
+    stub=(peak+max(springs)/7.15)*12.5/sec6
+    crank=(2*max(map(abs,T))+max(springs))/(7*12**2/6)
+    print('MPa datum/stub/crank',round(datum,2),round(stub,2),round(crank,2),
+          'horn N/screw ideal',round(max(abs(2*abs(v)-b) for v,b in zip(T,springs))/24,2),flush=True)
+    return details,residual
+data=[]
+rotated={}
+for suffix in ['','-sleep','-look','-high','-high-sleep','-high-look','-inlet']:
+    cache={}
+    d=A.openDocument(os.path.abspath('mechanical/domino-p4'+suffix+'.FCStd'))
+    print(d.FileName,flush=True)
+    assert len(d.Counterbalance.Group)==8
+    for spring in (d.FrontSpring,d.RearSpring):
+        assert spring.Shape.isValid()
+        v,p=props(spring)
+        print('spring g',round(v*7.85,3),flush=True)
+    rows,t=result(d,float(os.getenv('P4_DISPLAY_G','140')),float(os.getenv('P4_HARNESS_G','0')))
+    if suffix=='-inlet':
+        assert hasattr(d,'HeadBoard')
+    if not suffix.startswith("-high"):
+        data.extend(rows)
+        rotated[suffix]=[(k,m,V(x,y,z)) for _,k,_,v,m,x,y,z in rows if k in ('Bonnet','Surround','ShadowLip','Waveshare','Cassette','Camera','Light','ToF','OvalL','OvalR','MicL','MicR','Amplifier')]
+    _,high=result(d,271,25)
+    print('holding screen',max(map(abs,high))<104,flush=True)
+    if not suffix:
+        _,bad=result(d,3000,0)
+        assert max(map(abs,bad))>520
+        print('Rejected overload above stall',flush=True)
+    A.closeDocument(d.Name)
+if os.getenv('P4_BOM'):
+    with open(os.environ['P4_BOM'],'w') as fp:
+        writer=csv.writer(fp)
+        writer.writerow(['pose','part','group','cm3','g','x_mm','y_mm','z_mm'])
+        writer.writerows(data)
+print('DONE',flush=True)

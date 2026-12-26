@@ -1,0 +1,4 @@
+(fp_lib_table
+ (version 7)
+ (lib (name "Domino")(type "KiCad")(uri "${KIPRJMOD}/Domino.pretty")(options "")(descr "Domino module edge contacts"))
+)

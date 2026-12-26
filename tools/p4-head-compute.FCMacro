@@ -1,0 +1,78 @@
+"""Move the complete retained stack into the CRT head before torso wiring."""
+import FreeCAD as A, Part, os, traceback
+from pathlib import Path
+import runpy
+V=A.Vector
+out=os.environ['P4_OUT']
+log=open(out+'/head.log','w')
+def report(*args):
+    print(*args,file=log,flush=True)
+def build():
+    d=A.openDocument(os.environ['P4_SOURCE'])
+    root=d.addObject('App::DocumentObjectGroup','HeadCompute')
+    for n in 'VideoChannel TouchChannel AudioChannel VideoTail AudioTail TouchTail CSIFlexLoop TrayM3x8 TrayM3x001'.split():
+        if d.getObject(n): d.removeObject(n)
+    t=A.Placement(V(-32,51,251),A.Rotation(V(0,1,0),180))
+    moved=[d.UNO,d.ASX00083,d.BoardTray,d.B3Pads,d.B3Support,d.B3Tail]+list(d.StackHardware.Group)
+    for o in moved: o.Placement=t.multiply(o.Placement)
+    d.MCHStreamerLiteEnvelope.Placement=A.Placement(V(-48,0,0),A.Rotation()).multiply(d.MCHStreamerLiteEnvelope.Placement)
+    moved.append(d.MCHStreamerLiteEnvelope)
+    def attach(name,s):
+        o=d.addObject('Part::Feature',name)
+        root.addObject(o)
+        o.Shape=s
+        moved.append(o)
+        if A.GuiUp:o.ViewObject.ShapeColor=(0.48,0.55,0.62)
+    shell=d.Bonnet.Shape
+    for x in (51,18.5):
+        shell=shell.fuse(Part.makeCylinder(4.4,8,V(x,5,241)))
+        shell=shell.cut(Part.makeCylinder(1.7,12,V(x,5,240)))
+        shell=shell.cut(Part.makeCylinder(3.2,3,V(x,5,247.8)))
+        bolt=Part.makeCylinder(1.5,10,V(x,5,237.8)).fuse(Part.makeCylinder(2.85,2,V(x,5,247.8)))
+        attach('RoofM3',bolt.cut(Part.makeBox(5,.85,1.4,V(x-2.5,4.575,248.8))))
+        d.BoardTray.Shape=d.BoardTray.Shape.cut(Part.makeCylinder(1.5,4,V(x,5,237.5)))
+    tools=Path(os.getenv('P4_TOOLS') or Path(globals().get('__file__','tools/p4-head-compute.FCMacro')).parent)
+    holder=runpy.run_path(str(tools/'p4_jmisc_holder.py'))['install'](d)
+    moved.append(holder)
+    port=Part.makeBox(36,22,14,V(69,8.86,210.5))
+    port=port.makeFillet(2,[e for e in port.Edges if e.BoundBox.XLength>35])
+    d.Bonnet.Shape=shell.cut(port).removeSplitter()
+    assert d.Bonnet.Shape.isValid() and len(d.Bonnet.Shape.Solids)==1
+    assert d.BoardTray.Shape.distToShape(d.Bonnet.Shape)[0]<.001
+    report('USB',d.UNO.Shape.Solids[124].optimalBoundingBox(False))
+    d.recompute()
+    fixed=[o for o in d.Objects if o.TypeId=='Part::Feature' and o not in moved and o.Name not in ('Waveshare','HDMIElbowAllowance','USBElbowAllowance')]
+    for label,gauge in [
+        ("USB-C 13 x 7 approach clear",Part.makeBox(38,13,7,V(70.51,13.35,214))),
+        ("USB-C 16 x 10 overmold/grip clear",Part.makeBox(45,16,10,V(70.51,11.86,212.5))),
+    ]:
+        for p in moved+fixed:
+            if gauge.BoundBox.intersect(p.Shape.BoundBox):
+                assert gauge.common(p.Shape).Volume<.0001,(label,p.Name)
+        report(label)
+    errors=[]
+    for a in moved:
+        for b in fixed:
+            if a.Shape.BoundBox.intersect(b.Shape.BoundBox):
+                v=sum(x.common(y).Volume for x in a.Shape.Solids for y in b.Shape.Solids if x.BoundBox.intersect(y.BoundBox))
+                if v>.0001:
+                    report(a.Name,b.Name,round(v,4),b.Shape.BoundBox)
+                    errors.append(a.Name)
+    assert not errors,errors
+    path=out+'/head.FCStd'
+    d.saveAs(path)
+    A.closeDocument(d.Name)
+    d=A.openDocument(path)
+    assert d.UNO.Shape.optimalBoundingBox(False).ZMin>200
+    assert d.JMISCHolder in d.HeadCompute.Group and d.JMISCHolder.Shape.isValid()
+    report('PASS head',path)
+    A.closeDocument(d.Name)
+try:
+    build()
+except Exception:
+    traceback.print_exc(file=log)
+    log.close()
+    if A.GuiUp and os.getenv('P4_BATCH')=='1': os._exit(1)
+    raise
+log.close()
+if A.GuiUp and os.getenv('P4_BATCH')=='1': os._exit(0)

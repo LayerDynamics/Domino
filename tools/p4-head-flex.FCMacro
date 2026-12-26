@@ -1,0 +1,67 @@
+"""Local camera flex packaging study. Taper and bends require vendor review."""
+import os, FreeCAD as A, Part, math, traceback
+V=A.Vector
+out=os.environ['P4_OUT']
+log=open(out+'/flex.log','w')
+def build():
+    d=A.openDocument(os.environ['P4_SOURCE'])
+    sections=[]
+    # width stays parallel to X. Angle turns the tangent from -Y toward -Z.
+    def section(x,y,z,width,angle):
+        u=V(width/2,0,0)
+        v=V(0,-math.sin(math.radians(angle)),math.cos(math.radians(angle)))*.1
+        p=V(x,y,z)
+        sections.append(Part.makePolygon([p-u-v,p+u-v,p+u+v,p-u+v,p-u-v]))
+    section(52.2845,-18.934993,230.27,11.5,0)
+    section(52.2845,-19.65,230.27,11.5,0)
+    for a in range(15,91,15):
+        section(52.2845,-19.65-3.25*math.sin(math.radians(a)),227.02+3.25*math.cos(math.radians(a)),11.5,a)
+    section(52.2845,-22.9,225,11.5,90)
+    section(53,-21,221,11.5,108)
+    section(59,-19.9,214,12,90)
+    section(67,-14,207,13,90)
+    section(80,-5,202,16,90)
+    section(82,-4,197,16,90)
+    section(82,-4,185,16,90)
+    for a in range(75,-1,-15):
+        section(82,-8+4*math.sin(math.radians(a)),185-4*math.cos(math.radians(a)),16,a)
+    section(80,-34,181,16,0)
+    # Replace degenerate donor Solids[25] (BOPAlgo OperationAborted) with clean parametric 2-segment dip
+    # clearing HDMISeated (ZMin=180.97) while preserving exact continuity at Y=-34 and Y=-51.309
+    section(80,-42.5,180.50,16,0)
+    section(80,-51.309,181.00,16,0)
+    pieces=[Part.makeLoft([s,t],True,True) for s,t in zip(sections,sections[1:])]
+    source=A.openDocument(os.path.abspath('mechanical/inputs/domino-p4-vision-j1.FCStd'))
+    pieces.extend(s.copy() for s in source.CSIFlexLoop.Shape.Solids[26:28])
+    A.closeDocument(source.Name)
+    for i,s in enumerate(pieces):
+        s.check(True)
+    for s,t in zip([d.B3Tail.Shape]+pieces,pieces+[d.J1Tail.Shape]):
+        assert s.distToShape(t)[0]<.001
+    hits=[]
+    for o in d.Objects:
+        if o.TypeId!='Part::Feature' or o.Name in ('Waveshare','USBElbowAllowance','HDMIElbowAllowance'):continue
+        for i,s in enumerate(pieces):
+            if not s.BoundBox.intersect(o.Shape.BoundBox):continue
+            v=sum(s.common(t).Volume for t in o.Shape.Solids if s.BoundBox.intersect(t.BoundBox))
+            if v>.00001:hits.append((o.Name,i,round(v,5)))
+    print(hits,file=log,flush=True)
+    assert not hits
+    o=d.addObject('Part::Feature','CSIFlexLoop')
+    d.HeadCompute.addObject(o)
+    o.Shape=Part.makeCompound(pieces)
+    o.Label='B3 to J1 | local flex clearance envelope'
+    if A.GuiUp:o.ViewObject.ShapeColor=(.92,.57,.18)
+    d.recompute()
+    assert o.Shape.isValid()
+    d.saveAs(out+'/flex.FCStd')
+    A.closeDocument(d.Name)
+    print('PASS local flex envelope',file=log)
+try:build()
+except Exception:
+    traceback.print_exc(file=log)
+    log.close()
+    if A.GuiUp:os._exit(1)
+    raise
+log.close()
+if A.GuiUp:os._exit(0)

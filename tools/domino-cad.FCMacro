@@ -1,0 +1,71 @@
+# Run using FreeCADCmd with DOMINO_STEP and DOMINO_FCSTD absolute paths.
+import FreeCAD as App
+import Part
+import os
+
+source = os.environ["DOMINO_STEP"]
+target = os.environ["DOMINO_FCSTD"]
+assert not os.path.exists(target)
+step = Part.read(source)
+items = step.childShapes()
+assert len(items) in (33, 46), len(items)
+full = len(items) == 46
+start = 30 if full else 17
+names = "Chassis FootFL FootRL FootFR FootRR Grille Center EncoderPanel Drawer Sleeve Key LiftYoke BallStem Dowel Cartridge Cap Shell".split()
+if full:
+    names += "Waveshare Camera MicL SpeakerL MicR SpeakerR Distance Ambient Amp Buck Pi Feed Return".split()
+names += "MotorCradle Clamp XL330 Crank Screw1 Nut1 Screw2 Nut2 Screw3 Nut3 Screw4 Nut4 UNO_Q Encoder USBKeeper InnerKeeper".split()
+doc = App.newDocument("Domino")
+groups = {}
+for group in ["Housing","Controls","Electronics","Lift","Socket","Head"]:
+    groups[group] = doc.addObject("App::DocumentObjectGroup",group)
+
+def make_crank():
+    # Native feature tree. All dimensions and placements remain individually editable.
+    def cylinder(label,x,y,z,radius,height):
+        o = doc.addObject("Part::Cylinder",label)
+        o.Radius, o.Height = radius, height
+        o.Placement = App.Placement(App.Vector(x,y,z),App.Rotation(App.Vector(1,0,0),-90))
+        return o
+
+    def combine(kind,label,a,b):
+        o = doc.addObject("Part::"+kind,label)
+        o.Base, o.Tool = a,b
+        a.Visibility = b.Visibility = False
+        return o
+
+    hub = cylinder("Hub",55,7,40,8,3)
+    arm = doc.addObject("Part::Box","Arm")
+    arm.Length,arm.Width,arm.Height = 8,3,19
+    arm.Placement = App.Placement(App.Vector(51,7,40),App.Rotation())
+    end = cylinder("EndBoss",55,7,59,4,3)
+    pin = cylinder("YokePin",55,10,59,2,7.5)
+    for obj in [end,pin]:
+        obj.setExpression("Placement.Base.z","Arm.Height + 40 mm")
+    s = combine("Fuse","Blank",combine("Fuse","Lever",hub,arm),end)
+    for x,z,r in [(55,40,2.6),(49,40,1),(61,40,1),(55,34,1),(55,46,1)]:
+        s = combine("Cut","Drill",s,cylinder("Tool",x,6,z,r,5))
+    return combine("Fuse","Crank",s,pin)
+
+for i,label in enumerate(names):
+    n = i-start
+    group = ("Housing" if i<7 else "Controls" if i==7 or n==13 else
+             "Electronics" if i==8 or n>=12 else "Lift" if i in (9,10,11) or 0<=n<4
+             else "Socket" if i in (12,13,15) or 4<=n<12 else "Head")
+    if label=="Crank":
+        o=make_crank()
+    else:
+        o=doc.addObject("Part::Feature",label)
+        o.Shape=items[i]
+    o.Label=label
+    groups[group].addObject(o)
+doc.recompute()
+assert doc.Crank.Shape.isValid()
+assert abs(doc.Crank.Shape.Volume-items[start+3].Volume)<.001
+doc.saveAs(target)
+App.closeDocument(doc.Name)
+doc=App.openDocument(target)
+assert len(doc.Lift.Group)==7
+assert sum(len(obj.Shape.Solids) for obj in doc.Objects if hasattr(obj,"Shape") and obj.Label in names)==len(step.Solids)
+assert abs(doc.Crank.Shape.Volume-items[start+3].Volume)<.001
+print("REOPENED",target,len(items),len(step.Solids),doc.Crank.Shape.Volume,flush=True)

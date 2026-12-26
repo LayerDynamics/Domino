@@ -1,0 +1,62 @@
+"""Isolated FreeCAD batch. P4_SOURCE input, P4_OUT/amp.FCStd output."""
+from pathlib import Path
+import os, traceback, FreeCAD as A, Part
+if os.environ.get('P4_BATCH')!='1':raise RuntimeError('Isolated batch only')
+api={'P4_LIBRARY':True}
+exec((Path(os.getenv('P4_TOOLS','tools'))/'p4-motion-check.FCMacro').read_text(),api)
+V=A.Vector
+source=Path(os.environ['P4_SOURCE'])
+out=Path(os.environ['P4_OUT'])
+target=out/'amp.FCStd'
+assert source.resolve()!=target.resolve()
+
+def build(log):
+    d=A.openDocument(str(source))
+    assert not hasattr(d.AmpWire1,'DockOffset')
+    delta=V(9.55,-18,0)
+    for o in [d.AmpBaseBolt0,d.AmpBaseBolt1,d.AmpBaseCap]:
+        s=o.Shape.copy()
+        s.translate(delta)
+        o.Shape=s
+    # Replace rear-wall anchorage with a jaw on the left shoulder of BaseDock.
+    jaw=Part.makeBox(10.15,3,8.6,V(6.55,65,62.2))
+    jaw=jaw.fuse(Part.makeBox(6,4,8.6,V(6.55,67,62.2)))
+    jaw=jaw.fuse(Part.makeBox(13,3,8.6,V(7,67,62.2)))
+    jaw=jaw.fuse(Part.makeBox(3,3,7,V(17,67,68)))
+    for x in (13.5,15.2):
+        jaw=jaw.cut(Part.makeCylinder(.66,12,V(x,65,61)))
+    for z in (64.4,68.6):
+        jaw=jaw.cut(Part.makeCylinder(.85,5.7,V(9.55,64.9,z),V(0,1,0)))
+    d.BaseDock.Shape=d.BaseDock.Shape.fuse(jaw).removeSplitter()
+    for o in (d.AmpWire1,d.AmpWire2):
+        info={}
+        o.Shape=api['cable'](o.Name,A.Placement(),True,info)
+        o.RouteLength=info['length']
+        o.addProperty('App::PropertyLength','DockOffset','Harness')
+        o.DockOffset=delta.x
+        print(o.Name,o.RouteLength,file=log,flush=True)
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(target))
+    changes=[d.BaseDock,d.AmpBaseBolt0,d.AmpBaseBolt1,d.AmpBaseCap,d.AmpWire1,d.AmpWire2]
+    hits=[]
+    for i,a in enumerate(changes):
+        print(a.Name,len(a.Shape.Solids),a.Shape.isValid(),file=log,flush=True)
+        assert a.Shape.isValid() and len(a.Shape.Solids)==1
+        for b in d.Objects:
+            if b in changes[:i+1] or b.TypeId!='Part::Feature' or not b.Visibility:continue
+            if not a.Shape.BoundBox.intersect(b.Shape.BoundBox):continue
+            hit=a.Shape.common(b.Shape)
+            if sum(abs(s.Volume) for s in hit.Solids)>.001:
+                print('HIT',a.Name,b.Name,hit.Volume,hit.BoundBox,file=log,flush=True)
+                hits.append((a.Name,b.Name))
+    assert not hits,hits
+    print('PASS reopened amplifier leads at upright',file=log,flush=True)
+with (out/'amp.log').open('w') as f:
+    try:build(f)
+    except BaseException:
+        traceback.print_exc(file=f)
+        f.flush()
+        os._exit(1)
+os._exit(0)

@@ -1,0 +1,181 @@
+"""Two tactile keys and 5880 push encoder. Batch-only, output separate from donor."""
+import FreeCAD as A, Part, os, traceback, math
+from pathlib import Path
+assert os.environ.get('P4_BATCH')=='1'
+out=Path(os.environ['P4_OUT'])
+dst=out/'controls.FCStd'
+src=Path(os.environ['P4_SOURCE'])
+assert src.resolve()!=dst.resolve()
+V=A.Vector
+X,Y=V(1,0,0),V(0,1,0)
+def world(s):
+    s=s.copy()
+    s.rotate(V(),X,-20)
+    s.translate(V(0,-89,49))
+    return s
+def local(s):
+    s=s.copy()
+    s.translate(V(0,89,-49))
+    s.rotate(V(),X,20)
+    return s
+def cyl(x,y,z,r,h):
+    return Part.makeCylinder(r,h,V(x,y,z),Y)
+def block(x,y,z,w,t,h,r=0):
+    b=Part.makeBox(w,t,h,V(x-w/2,y,z-h/2))
+    if r:b=b.makeFillet(r,[e for e in b.Edges if e.BoundBox.YLength>t-.001])
+    return b
+def run(f):
+    def report(*a):print(*a,file=f,flush=True)
+    d=A.openDocument(str(src))
+    print('donor',src,file=f)
+    for n in ('Wrap','ServiceLid','IOPanel','Rim'):
+        if d.getObject(n):d.removeObject(n)
+    keep=['PianoKey','PianoKey001','Rotary','Switch004','Switch005','Dial','Stem004','Stem005','Fascia']
+    for o in list(d.Deck.Group):
+        if o.Name not in keep:d.removeObject(o.Name)
+    d.Deck.Label='Front controls   |   two keys + push encoder'
+    def add(n,s,c):
+        o=d.addObject('Part::Feature',n)
+        d.Deck.addObject(o)
+        o.Shape=world(s)
+        if A.GuiUp:
+            o.ViewObject.ShapeColor=c
+            o.ViewObject.LineWidth=1
+        return o
+    ivory=(0.87,0.83,0.72)
+    dark=(0.19,0.24,0.27)
+    orange=(0.94,0.39,0.13)
+    # Keep the original chassis edge profile and replace the three custom bay cutouts.
+    outer=local(d.Fascia.Shape)
+    beam=outer.fuse(block(0,0,0,189,3,54)).removeSplitter()
+    beam=beam.cut(block(0,-1,0,85,6,34,3))
+    plate=block(0,-4,0,106,4,45,6)
+    bolts=[]
+    for x in (-47,47):
+        for z in (-13,13):
+            beam=beam.cut(cyl(x,-1,z,1.30,6))
+            plate=plate.cut(cyl(x,-5,z,1.65,7)).cut(cyl(x,-5,z,3,2.6))
+            bolts.append(cyl(x,-3.95,z,2.75,1.55).fuse(cyl(x,-2.4,z,1.25,5)).cut(block(x,-4,z,3.9,.8,.75)))
+    for i,x in enumerate((-23,-3)):
+        plate=plate.cut(cyl(x,-6,0,4.05,9))
+        # Open-sided saddle locates the switch and leaves the four leads clear.
+        for side in (-1,1):
+            rail=block(x,0,side*6.95,14,4,1.6)
+            lip=block(x,4,side*5.95,10,1.3,3.6)
+            plate=plate.fuse(rail).fuse(lip)
+        for side in (-1,1):
+            plate=plate.fuse(block(x+side*6.9,0,0,1.5,3.5,3.4))
+        key=d.getObject(['PianoKey','PianoKey001'][i])
+        if A.GuiUp:key.ViewObject.ShapeColor=dark if i==0 else orange
+        key.Label=['Back button','Select button'][i]
+    plate=plate.cut(cyl(25,-6,0,5.35,8)).removeSplitter()
+    # Four threaded standoffs follow the imported 5880 hole centers.
+    studs=[]
+    for px in (14.84,35.16):
+        for pz in (-10.16,10.16):
+            post=cyl(px,0,pz,2.25,10).cut(cyl(px,5,pz,1.05,6))
+            plate=plate.fuse(post)
+            studs.append(cyl(px,5.57,pz,1,6).fuse(cyl(px,11.57,pz,1.85,1.45)).cut(block(px,12.4,pz,2.75,.8,.5)))
+    add('EncoderMounts',Part.makeCompound(studs),dark)
+    d.Fascia.Shape=world(beam)
+    if A.GuiUp:d.Fascia.ViewObject.ShapeColor=ivory
+    d.Fascia.Label='Control cross rail'
+    add('KeyCarrier',plate,ivory)
+    add('CarrierScrews',Part.makeCompound(bolts),dark)
+    shaft=local(d.Rotary.Shape)
+    for i,s in enumerate(shaft.Solids):
+        if s.BoundBox.XLength>20:
+            report('encoder PCB',i,s.optimalBoundingBox(False))
+            for face in s.Faces:
+                u=face.Surface
+                if isinstance(u,Part.Cylinder) and u.Radius>1:
+                    report('mount',u.Center,u.Radius)
+    # Recessed bore seats against the encoder tip. Leave an axial gap at the panel.
+    dial=local(d.Dial.Shape)
+    # Derive the D-flat direction and offset from the actual imported shaft.
+    flats=[]
+    for face in shaft.Faces:
+        b=face.BoundBox
+        if b.YMin<-8 and b.YMax>-9:
+            report('profile',face.Surface.TypeId,face.Area,b)
+        if isinstance(face.Surface,Part.Plane) and b.YMin<-8 and b.YMax>-9:
+            n=face.normalAt(0,0)
+            offset=(face.CenterOfMass-V(25,0,0)).dot(n)
+            if abs(n.y)<1e-6 and 1.4<offset<2.98:flats.append((face.Area,n,offset))
+    report('shaft flats',flats)
+    _,normal,offset=max(flats,key=lambda t:t[0])
+    # Flat extends into the circular bore with 0.10 mm nominal flat clearance.
+    blank=dial.fuse(cyl(25,-14,0,3.55,9)).removeSplitter()
+    relief=Part.makeBox(7,9,12,V(0,-11.5,-6))
+    relief.rotate(V(),Y,-math.degrees(math.atan2(normal.z,normal.x)))
+    relief.translate(V(25,0,0)+normal*(offset+.10))
+    bore=cyl(25,-11.4,0,3.15,8).cut(relief)
+    dial=blank.cut(bore).removeSplitter()
+    assert dial.common(shaft).Volume<.0001
+    reversed_dial=dial.copy()
+    reversed_dial.rotate(V(25,0,0),Y,180)
+    wrong=reversed_dial.common(shaft).Volume
+    report('misaligned knob interference mm3',wrong)
+    assert wrong>.01
+    d.Dial.Shape=world(dial)
+    if A.GuiUp:d.Dial.ViewObject.ShapeColor=dark
+    d.Dial.Label='Turn and press'
+    d.Rotary.Label='5880   |   quadrature + push'
+    if A.GuiUp:
+        for n,clr in [('Bonnet',ivory),('Surround',dark),('Pan',dark),('LeftFrame',dark),('RightFrame',dark),('DisplaySeated',(.08,.15,.18))]:
+            obj=d.getObject(n)
+            if obj:obj.ViewObject.ShapeColor=clr
+    d.recompute()
+    if A.GuiUp:
+        import FreeCADGui as G
+        v=G.activeDocument().activeView()
+        v.setCameraOrientation(A.Rotation(V(0,0,1),22).multiply(A.Rotation(X,72)))
+        v.fitAll()
+        G.updateGui()
+    d.saveAs(str(dst))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(dst))
+    assert not d.getObject('Cross') and not d.getObject('Wrap')
+    defects=[]
+    def check(s,o,label):
+        b=o.Shape
+        if s.BoundBox.intersect(b.BoundBox):
+            vol=s.common(b).Volume
+            if vol>.0001: defects.append((label,o.Name,round(vol,5)))
+    for i,a in enumerate(d.Deck.Group):
+        assert a.Shape.isValid(),a.Name
+        for b in d.Objects:
+            if b.TypeId!='Part::Feature' or not b.Visibility or b in d.Deck.Group[:i+1]:continue
+            check(a.Shape,b,a.Name)
+    for n,travel in [('PianoKey',.35),('PianoKey001',.35),('Dial',.8)]:
+        s=local(d.getObject(n).Shape)
+        s.translate(V(0,travel,0))
+        for b in d.Deck.Group:
+            if b.Name==n or b.Name.startswith('Stem') or (n=='Dial' and b==d.Rotary):continue
+            check(world(s),b,n+' pressed')
+        report(n,'axial allowance',travel)
+    # The entire knurled knob stays within this cylinder during rotation.
+    gauge=world(cyl(25,-21,0,12.01,16.8))
+    for o in d.Deck.Group:
+        if o.Name not in ('Dial','Rotary'):check(gauge,o,'turn clearance')
+    for n in ('KeyCarrier','Fascia','Dial','PianoKey'):
+        local(d.getObject(n).Shape).exportStep(str(out/(n+'.step')))
+    report('interference',defects)
+    assert not defects
+    assert d.getObject("Backplane") and d.getObject("ControlModule") and d.getObject("CameraPlate")
+    if A.GuiUp:
+        import FreeCADGui as G
+        v=G.activeDocument().activeView()
+        v.setCameraOrientation(A.Rotation(V(0,0,1),22).multiply(A.Rotation(X,72)))
+        v.fitAll()
+        G.updateGui()
+        G.updateGui()
+        v.saveImage(str(out/'open-controls.png'),1400,1100,'Current')
+    report('PASS controls')
+with (out/'p4-controls.log').open('w') as f:
+    try:run(f)
+    except:
+        traceback.print_exc(file=f)
+        f.flush()
+        os._exit(1)
+os._exit(0)

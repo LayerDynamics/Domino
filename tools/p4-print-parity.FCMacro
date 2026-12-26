@@ -1,0 +1,139 @@
+import FreeCAD as A, Part, Mesh, MeshPart, os, traceback
+from pathlib import Path
+V=A.Vector
+out=Path(os.environ['P4_OUT'])
+src=Path(os.getenv('P4_PRINT_SRC','mechanical/p4-print-stages')).resolve()
+out.mkdir(parents=True, exist_ok=True)
+f=open(out/'parity.txt','w')
+def report(*args): print(*args,file=f,flush=True)
+def facets(m):
+    return sorted(tuple(sorted(tuple(round(x,4) for x in p) for p in t.Points)) for t in m.Facets)
+def check(s,m,path):
+    a=Part.read(str(path))
+    b=Mesh.Mesh(str(path.with_suffix('.stl')))
+    delta=abs(a.Volume-s.Volume)
+    if delta<10:
+        delta=s.cut(a).Volume+a.cut(s).Volume
+    left,right=facets(b),facets(m)
+    same=left==right
+    if not same and 'SpeakerCradle' in path.stem:
+        # The cradles have alternative diagonals on four rectangular walls.
+        from collections import Counter
+        def boundaries(tris):
+            edges=Counter()
+            for t in tris:
+                axes=[(i,t[0][i]) for i in range(3) if t[0][i]==t[1][i]==t[2][i]]
+                assert len(axes)==1
+                for u,v in ((0,1),(0,2),(1,2)):
+                    edges[axes[0],t[u],t[v]]+=1
+            return {e for e,count in edges.items() if count%2}
+        same=boundaries(Counter(left)-Counter(right))==boundaries(Counter(right)-Counter(left))
+        report('alternate planar triangles',path.stem,same)
+    report(path.stem,'delta',round(delta,7),'mesh',same,'solid',b.isSolid(),'volerr',round(b.Volume-m.Volume,6),b.CountFacets,m.CountFacets)
+    return delta<1e-4 and same and b.isSolid() and a.isValid()
+def run():
+    d=A.openDocument(os.path.abspath(os.environ['P4_MODEL']))
+    # Names are explicit so a stale alternative cannot replace a missing part
+    # while preserving the file count. Every installed support has its own pair.
+    expected=set("""
+        Stage1A_BasePlateCenter
+        Stage1A_BasePlateLeft
+        Stage1A_BasePlateRight
+        Stage1A_BaseSpliceL
+        Stage1A_BaseSpliceR
+        Stage1B_FrontPost
+        Stage1B_LeftRail
+        Stage1B_LevelCarrier
+        Stage1B_RearBridge
+        Stage1B_RightRail
+        Stage2_CutLoopMount
+        Stage2_LeftBayTray
+        Stage2_PowerJackBlock
+        Stage2_RightBayTray
+        Stage3V_ShellRearGuard
+        Stage3_ShellFrontCowl
+        Stage3_ShellLeftDebugBezel
+        Stage3_ShellLeftDebugDoor
+        Stage3_ShellLeftSide
+        Stage3_ShellLeftVentCartridge
+        Stage3_ShellRearCutDoor
+        Stage3_ShellRearPanel
+        Stage3_ShellRearPowerBezel
+        Stage3_ShellRightGpioBezel
+        Stage3_ShellRightGpioDoor
+        Stage3_ShellRightIOPanel
+        Stage3_ShellRightSide
+        Stage3_ShellTopDeckLeft
+        Stage3_ShellTopDeckRight
+        Stage3_ShellTopGpioHatch
+        Stage4_AmplifierMount
+        Stage4_Cassette
+        Stage4_MicBracketL
+        Stage4_MicBracketR
+        Stage4_PanelMount0
+        Stage4_PanelMount1
+        Stage4_SpeakerCradleL
+        Stage4_SpeakerCradleR
+        Stage5_FrontPanelBracket
+        Stage6_TorsoBand
+        Stage6_TorsoFloor
+        Stage6_BranchTray
+        Stage6_SupplyDivider
+        Stage6_ACInletHood
+    """.split())
+    if not d.getObject('DSIRibbon'):
+        expected.remove('Stage4_Cassette')
+    current=any(d.getObject(n) for n in ('PanelMount0','PanelMount1','DirectAudioBoot'))
+    if current:
+        assert d.getObject('Panel51') and d.getObject('DSIRibbon')
+        assert not d.getObject('HeadHubMount'), 'Obsolete hub support in the Panel51 assembly'
+    else:
+        # Historical documents require their archived hub print set.
+        expected.difference_update({'Stage4_PanelMount0','Stage4_PanelMount1'})
+        expected.add('Stage4_HeadHubMount')
+    # Stage 6 is for mechanical fit only. No insulation or mains qualification.
+    # Staging writes a separate directory and never reports a verification pass.
+    stage_only=os.getenv('P4_STAGE_PRINTS')=='1'
+    if stage_only and (out.resolve()==src or Path.cwd().resolve() in out.resolve().parents or out.resolve()==Path.cwd().resolve()):
+        raise ValueError('Stage print changes outside the checkout')
+    for ext in ('.step','.stl'):
+        actual={p.stem for p in src.glob('*'+ext)}
+        if actual-expected or (not stage_only and expected-actual):
+            raise ValueError(f'{ext} missing {sorted(expected-actual)} unexpected {sorted(actual-expected)}')
+    paths=[src/(stem+'.step') for stem in sorted(expected)]
+    for path in paths:
+        stage,n=path.stem.split('_')
+        obj=d.getObject(n)
+        if not obj or not obj.Visibility:
+            raise ValueError(f'Missing or hidden print source {n}')
+        s=obj.Shape.copy()
+        axis='-Z'
+        if n.startswith('ShellLeft') or n in ['LeftRail','SpeakerCradleL','FrontPost']: axis='-X'
+        elif n.startswith('ShellRight') or n in ['RightRail','SpeakerCradleR']: axis='+X'
+        elif n.startswith('ShellRear') or n in ['PowerJackBlock','SupplyDivider','ACInletHood']: axis='+Y'
+        elif n.startswith(('ShellTop','MicBracket')) or n=='RearBridge': axis='+Z'
+        elif n in ['CutLoopMount','FrontPanelBracket','Cassette']: axis='-Y'
+        if axis!='-Z': s.rotate(V(),V(0,1,0) if axis.endswith('X') else V(1,0,0),{'-X':-90,'+X':90,'-Y':90,'+Y':-90,'+Z':180}[axis])
+        b=s.optimalBoundingBox() if stage=='Stage4' else s.BoundBox
+        s.translate(V(-b.XMin,-b.YMin,-b.ZMin))
+        assert max(b.XLength,b.YLength,b.ZLength)<=250 and s.isValid() and len(s.Solids)==1,n
+        m=MeshPart.meshFromShape(Shape=s,LinearDeflection=.05,AngularDeflection=.2,Relative=False)
+        if path.exists() and path.with_suffix('.stl').exists() and check(s,m,path): continue
+        # Trial builds may stage replacements. The current assembly must match disk.
+        if not stage_only:
+            raise ValueError(f'Stale repository print pair {path.stem}')
+        report('REFRESH',path.stem,axis,m.BoundBox,m.isSolid(),m.hasNonManifolds(),m.hasSelfIntersections())
+        assert m.isSolid() and not m.hasNonManifolds() and not m.hasSelfIntersections(),n
+        p=out/path.name
+        assert out.resolve()!=src
+        s.exportStep(str(p))
+        m.write(str(p.with_suffix('.stl')))
+        assert check(s,m,p)
+    report('STAGED' if stage_only else 'DONE',len(paths))
+try: run()
+except:
+    traceback.print_exc(file=f)
+    f.close()
+    os._exit(1)
+f.close()
+os._exit(0)

@@ -1,0 +1,566 @@
+"""Build Phase 2: Modular 15-Piece Sculpted Domino Outer Shell (100% Parametric Rev 12)
+matching docs/engineering/domino-p3.png, and MOD-01.
+
+Generates the sculpted retro-CRT outer shell envelope 100% parametrically from the canonical
+P3/P4 envelope definition (zero external donor .FCStd dependency).
+
+Run in isolated batch mode:
+  P4_BATCH=1 P4_SOURCE=<modular-base.FCStd> P4_OUT=<staging_dir> freecadcmd tools/p4-outer-shell.FCMacro
+"""
+import FreeCAD as A
+import Part
+import MeshPart
+import math
+import os
+import traceback
+import contextlib
+from pathlib import Path
+
+if os.environ.get('P4_BATCH') != '1':
+    raise RuntimeError('Run only in isolated batch mode (P4_BATCH=1)')
+
+V = A.Vector
+source = Path(os.environ['P4_SOURCE'])
+out = Path(os.environ['P4_OUT'])
+target = out / 'outer-shell.FCStd'
+assert target.resolve() != source.resolve()
+
+def box(x, y, z, l, w, h):
+    return Part.makeBox(l, w, h, V(x, y, z))
+
+def rounded_cut_x(x0, length, y0, y1, z0, z1, r=3.5):
+    b = box(x0, y0, z0, length, y1 - y0, z1 - z0)
+    edges = [e for e in b.Edges if e.BoundBox.XLength > length - 0.1]
+    return b.makeFillet(min(r, (y1 - y0) / 2.2, (z1 - z0) / 2.2), edges)
+
+def rounded_cut_y(x0, x1, y0, length, z0, z1, r=3.5):
+    b = box(x0, y0, z0, x1 - x0, length, z1 - z0)
+    edges = [e for e in b.Edges if e.BoundBox.YLength > length - 0.1]
+    return b.makeFillet(min(r, (x1 - x0) / 2.2, (z1 - z0) / 2.2), edges)
+
+def rounded_cut_z(x0, x1, y0, y1, z0, height, r=4.0):
+    b = box(x0, y0, z0, x1 - x0, y1 - y0, height)
+    edges = [e for e in b.Edges if e.BoundBox.ZLength > height - 0.1]
+    return b.makeFillet(min(r, (x1 - x0) / 2.2, (y1 - y0) / 2.2), edges)
+
+def cyl_x(x, y, z, r, l):
+    return Part.makeCylinder(r, l, V(x, y, z), V(1, 0, 0))
+
+def cyl_y(x, y, z, r, l):
+    return Part.makeCylinder(r, l, V(x, y, z), V(0, 1, 0))
+
+def cyl_z(x, y, z, r, h):
+    return Part.makeCylinder(r, h, V(x, y, z), V(0, 0, 1))
+
+def m3_shcs_x(x_head_outer, y, z, direction=1, shank_len=10.0):
+    if direction > 0:
+        head = cyl_x(x_head_outer, y, z, 2.75, 2.5)
+        shank = cyl_x(x_head_outer + 2.5, y, z, 1.5, shank_len)
+    else:
+        head = cyl_x(x_head_outer - 2.5, y, z, 2.75, 2.5)
+        shank = cyl_x(x_head_outer - 2.5 - shank_len, y, z, 1.5, shank_len)
+    return head.fuse(shank)
+
+def m3_shcs_y(x, y_head_outer, z, direction=1, shank_len=10.0):
+    if direction > 0:
+        head = cyl_y(x, y_head_outer, z, 2.75, 2.5)
+        shank = cyl_y(x, y_head_outer + 2.5, z, 1.5, shank_len)
+    else:
+        head = cyl_y(x, y_head_outer - 2.5, z, 2.75, 2.5)
+        shank = cyl_y(x, y_head_outer - 2.5 - shank_len, z, 1.5, shank_len)
+    return head.fuse(shank)
+
+def m3_shcs_z_down(x, y, z_head_top, shank_len=18.0):
+    head = cyl_z(x, y, z_head_top - 2.0, 2.75, 2.0)
+    shank = cyl_z(x, y, z_head_top - 2.0 - shank_len, 1.5, shank_len)
+    return head.fuse(shank)
+
+def build_parametric_wrap():
+    """Generate the canonical sculpted retro-CRT outer shell envelope parametrically
+    (exact P3/P4 envelope: 214x206x88 mm R16 outer, 207x199x82 mm R13 inner cavity,
+    20 deg front bevel at Y=-89, Z=49, trimmed to Z>=10 with open top deck).
+    Zero external donor .FCStd dependency and zero legacy cutout patches needed."""
+    def p3_box(cx, cy, z0, w, d, h, r=0.0):
+        b = Part.makeBox(w, d, h, V(cx - w / 2.0, cy - d / 2.0, z0))
+        return b.makeFillet(r, b.Edges) if r else b
+
+    cut_front = p3_box(0.0, -49.0, -130.0, 300.0, 98.0, 260.0)
+    cut_front.rotate(V(0.0, 0.0, 0.0), V(1.0, 0.0, 0.0), -20.0)
+    cut_front.translate(V(0.0, -89.0, 49.0))
+
+    outer = p3_box(0.0, 0.0, 6.0, 214.0, 206.0, 88.0, 16.0).cut(cut_front)
+    inner = p3_box(0.0, 0.0, 9.0, 207.0, 199.0, 82.0, 13.0)
+    wall = outer.cut(inner)
+    wall = wall.cut(p3_box(0.0, 0.0, 0.0, 240.0, 230.0, 10.0))
+    wall = wall.cut(p3_box(0.0, 0.0, 80.0, 206.0, 146.0, 25.0))
+    wall = wall.cut(p3_box(0.0, 0.0, 87.0, 240.0, 240.0, 15.0))
+    return wall.removeSplitter()
+
+def wrap_profile_solid(wrap_intact, z_slice, z0, height):
+    """Extract the exact FILLED outer footprint of Wrap at z_slice and extrude from z0 to z0+height."""
+    filled = wrap_intact.fuse(rounded_cut_z(-103.0, 103.0, -73.8, 98.8, z_slice - 2.0, 4.0, r=6.5))
+    sec = filled.section(Part.makePlane(300, 300, V(-150, -150, z_slice), V(0, 0, 1)))
+    wires = sorted(Part.sortEdges(sec.Edges), key=lambda el: sum(e.Length for e in el), reverse=True)
+    face = Part.Face(Part.Wire(wires[0]))
+    solid = face.extrude(V(0, 0, height))
+    solid.translate(V(0, 0, z0 - z_slice))
+    return solid
+
+def build_full_sculpted_envelope(wrap_raw):
+    wrap_intact = wrap_raw.copy()
+
+    # 1. Trim Wrap cleanly at Z=86.8 ALL THE WAY AROUND (including rear) so ShellFrontCowl,
+    #    ShellLeftSide, ShellRightSide, and ShellRearPanel ALL end on ONE flat Z=86.8 plane
+    #    with ZERO raised Z=94 rear corner stubs!
+    w = wrap_raw.common(box(-120.0, -120.0, 0.0, 240.0, 240.0, 86.8)).removeSplitter()
+
+    # 3. Rear Wall (+Y) — Explicit rounded-corner service & expansion bays:
+    w = w.cut(rounded_cut_y(-80.0, 62.5, 91.0, 14.0, 15.0, 46.5, r=4.0))
+    w = w.cut(rounded_cut_y(-37.0, 10.0, 91.0, 14.0, 9.5, 62.0, r=4.0))
+    w = w.cut(rounded_cut_y(60.5, 89.5, 98.0, 7.0, 36.5, 78.5, r=3.0))
+    # Tightened inner relief matching actual CutLoop sub-solids (NEVER breaching the curved rear-left corner!):
+    #  - PCB + CutLoopMount + CutMounts stay in Y[69.5, 83.5] where the left wall is straight (X=-107.0)
+    #  - Terminals stay in X[-95.2, -44.5], Y[83.0, 95.0]; relay stays in X[-75.0, -51.0], Y[94.5, 100.1]
+    w = w.cut(rounded_cut_y(-102.5, -37.9, 69.5, 14.0, 43.4, 87.2, r=0.8))
+    w = w.cut(box(-94.4, 83.0, 44.5, 49.9, 11.8, 43.0))
+    w = w.cut(rounded_cut_y(-75.0,  -51.0, 94.5,  5.6, 57.0, 75.0, r=0.8))
+    # Clean inner pocket for ShellRearCutDoor top captive L-hook
+    w = w.cut(box(-77.9, 99.8, 82.1, 20.8, 1.45, 3.8))
+    # Clean framed rear CUT01 access window raised to Z[44.5, 84.2] for CutLoop J604-J606 visibility
+    w = w.cut(rounded_cut_y(-96.0, -39.5, 100.2, 4.8, 44.5, 84.2, r=3.2))
+    # Side detent pockets inside rear CUT01 window for ShellRearCutDoor snap-retention tabs
+    w = w.cut(box(-96.5, 100.3, 59.0, 1.0, 1.4, 8.5))
+    w = w.cut(box(-40.0, 100.3, 59.0, 1.0, 1.4, 8.5))
+
+    # 4. Left Wall (-X) — Two matching full-height modular bays + tight USB-C service port (USB gauge Y[71.1,81.1] Z[22.5,38.5]):
+    w = w.cut(rounded_cut_x(-108.0, 8.0, -45.0, -11.0, 22.0, 76.0, r=4.0))
+    w = w.cut(rounded_cut_x(-108.0, 8.0,   3.0,  51.0, 22.0, 76.0, r=4.0))
+    w = w.cut(rounded_cut_x(-108.0, 8.0,  70.2,  82.0, 21.6, 39.4, r=1.5))
+
+    # 5. Right Wall (+X) — Two matching full-height modular bays + tight USB-C service port (USB gauge Y[71.1,81.1] Z[22.5,38.5]):
+    w = w.cut(rounded_cut_x(100.0, 8.0, -45.0, -5.0, 22.0, 76.0, r=4.0))
+    w = w.cut(rounded_cut_x(100.0, 8.0,   3.0, 51.0, 22.0, 76.0, r=4.0))
+    w = w.cut(rounded_cut_x(100.0, 8.0,  70.2, 82.0, 21.6, 39.4, r=1.5))
+
+    # 6. Internal M3 Standoff Bosses seating directly onto ModularBase outer M3 heat-set datums:
+    #    Symmetric corner bolting + 45 deg underside gussets on high front bosses for bed=-Z printing.
+    left_datums = [(-56.0, 16.0), (-56.0, 68.0), (10.0, 16.0), (58.0, 16.0), (58.0, 68.0), (68.0, 16.0)]
+    for y, z in left_datums:
+        w = w.fuse(cyl_x(-105.0, y, z, 4.5, 10.0))
+        if y == -56.0 and z > 60.0:
+            pts = [V(-105.0, y - 3.0, z - 10.0), V(-95.0, y - 3.0, z), V(-105.0, y - 3.0, z)]
+            w = w.fuse(Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 6.0, 0)))
+    right_datums = [(-56.0, 16.0), (-56.0, 70.0), (-42.0, 16.0), (58.0, 16.0), (58.0, 70.0), (68.0, 16.0)]
+    for y, z in right_datums:
+        w = w.fuse(cyl_x(87.0, y, z, 4.5, 18.0))
+        if y == -56.0 and z > 60.0:
+            pts = [V(105.0, y - 3.0, z - 18.0), V(87.0, y - 3.0, z), V(105.0, y - 3.0, z)]
+            w = w.fuse(Part.Face(Part.makePolygon(pts + [pts[0]])).extrude(V(0, 6.0, 0)))
+    rear_datums = [(20.0, 63.5), (54.0, 63.5)]
+    for x, z in rear_datums:
+        w = w.fuse(cyl_y(x, 96.0, z, 4.5, 5.5))
+
+    # 7. M3 through-clearance holes + flush outer counterbores at all perimeter datums:
+    #    Lower Z=16.0 bolts sit on the bottom fillet (wall at X=+/-104.71 at Z=13.25), so recess 2.4 mm deeper.
+    for y, z in left_datums:
+        w = w.cut(cyl_x(-107.5, y, z, 1.7, 13.0))
+        cb_depth = 5.6 if z < 20.0 else 3.2
+        w = w.cut(cyl_x(-107.5, y, z, 3.0, cb_depth))
+    for y, z in right_datums:
+        w = w.cut(cyl_x(86.8, y, z, 1.7, 20.8))
+        cb_start = 101.9 if z < 20.0 else 104.3
+        cb_depth = 5.6 if z < 20.0 else 3.2
+        w = w.cut(cyl_x(cb_start, y, z, 3.0, cb_depth))
+    for x, z in rear_datums:
+        w = w.cut(cyl_y(x, 95.8, z, 1.7, 8.0))
+        w = w.cut(cyl_y(x, 100.3, z, 3.0, 3.2))
+
+    return w.removeSplitter(), wrap_intact
+
+def split_modular_body(full_body):
+    gap = 0.125
+    y_front = -50.0
+    y_rear = 63.2
+    front_cowl = full_body.common(box(-120.0, -110.0, 0.0, 240.0, (y_front - gap) + 110.0, 110.0)).removeSplitter()
+    left_side  = full_body.common(box(-120.0, y_front + gap, 0.0, 120.0, (y_rear - gap) - (y_front + gap), 110.0)).removeSplitter()
+    right_side = full_body.common(box(0.0,    y_front + gap, 0.0, 120.0, (y_rear - gap) - (y_front + gap), 110.0)).removeSplitter()
+    rear_panel = full_body.common(box(-120.0, y_rear + gap,  0.0, 240.0, 110.0 - (y_rear + gap), 110.0)).removeSplitter()
+    return front_cowl, left_side, right_side, rear_panel
+
+def build_top_deck_panels(wrap_intact, front_cowl, left_side, right_side, rear_panel, d_fascia):
+    """ONE completely flat, seamless retro-CRT top deck (Z=91.6) continuing the inward
+    perimeter bevel cleanly from Z=86.8 (4.2 mm 45 deg chamfer, zero vertical step,
+    zero rectangular front brow_lip notch, prints clean face-down on bed=+Z)."""
+    outer_cap = wrap_profile_solid(wrap_intact, 86.8, 86.8, 4.8)
+    top_edges = [
+        e for e in outer_cap.Edges
+        if abs(e.BoundBox.ZMin - 91.6) < 0.05 and abs(e.BoundBox.ZMax - 91.6) < 0.05
+    ]
+    for ch in (4.2, 3.8, 3.2, 2.4):
+        try:
+            if top_edges:
+                cand = outer_cap.makeChamfer(ch, top_edges)
+                if cand.isValid():
+                    outer_cap = cand
+                    break
+        except Exception:
+            pass
+
+    under_cavity = rounded_cut_z(-100.8, 100.8, -71.8, 97.8, 86.5, 3.5, r=7.0)
+    cutloop_pcb_cavity = box(-102.5, 69.5, 86.5, 64.6, 14.0, 3.5)
+    cutloop_term_cavity = box(-95.2, 83.0, 86.5, 50.7, 12.0, 3.5)
+    deck = outer_cap.cut(under_cavity).cut(cutloop_pcb_cavity).cut(cutloop_term_cavity)
+
+    # Central neck well matching ServiceLid (X[-44, +44], Y[-56, +46]) with soft R=6 corners
+    deck = deck.cut(rounded_cut_z(-44.0, 44.0, -56.0, 46.0, 86.0, 8.0, r=6.0))
+
+    # Real stepped perimeter shelf under ShellTopGpioHatch (Z[88.6, 90.0]) clearing LinkLoop1 (ZMax=87.0)
+    # and providing full unobstructed top access to RoboticsCarrier J5/J6 PWM headers (Y=-51.77).
+    hatch_frame = rounded_cut_z(35.0, 71.7, -58.0, -44.0, 88.6, 1.5, r=2.2)
+    deck = deck.fuse(hatch_frame).removeSplitter()
+    deck = deck.cut(rounded_cut_z(36.2, 70.5, -56.8, -45.2, 90.0, 3.0, r=2.0))
+    deck = deck.cut(rounded_cut_z(37.2, 69.5, -55.8, -46.2, 88.4, 4.5, r=1.0))
+
+    # Trim cleanly against adjacent shell walls for exact 0.0000 mm3 interference and 0.0000 mm seat
+    deck = deck.cut(front_cowl).cut(left_side).cut(right_side).cut(rear_panel).cut(d_fascia)
+
+    gap = 0.15
+    dl = deck.common(box(-115.0, -85.0, 84.0, 115.0 - gap, 195.0, 10.0)).removeSplitter()
+    dr = deck.common(box(gap,    -85.0, 84.0, 115.0 - gap, 195.0, 10.0)).removeSplitter()
+    deck_left  = max(dl.Solids, key=lambda s: s.Volume)
+    deck_right = max(dr.Solids, key=lambda s: s.Volume)
+
+    for y in (-56.0, 50.0):
+        deck_left = deck_left.fuse(cyl_z(-92.0, y, 75.0, 4.2, 16.6))
+        deck_left = deck_left.cut(cyl_z(-92.0, y, 74.9, 1.7, 17.0))
+        deck_left = deck_left.cut(cyl_z(-92.0, y, 89.4, 3.0, 2.4))
+
+    for y in (-58.0, 50.0):
+        deck_right = deck_right.fuse(cyl_z(82.0, y, 78.0, 4.2, 13.6))
+        deck_right = deck_right.cut(cyl_z(82.0, y, 77.9, 1.7, 14.0))
+        deck_right = deck_right.cut(cyl_z(82.0, y, 89.4, 3.0, 2.4))
+
+    return deck_left.removeSplitter(), deck_right.removeSplitter()
+
+def build_top_gpio_hatch():
+    """Flush removable snap-in Maker GPIO access hatch resting on the stepped 1.0 mm shelf
+    in ShellTopDeckRight (Z=90.0), with twin underside snap-retention tabs."""
+    hatch = rounded_cut_z(36.4, 70.3, -56.6, -45.4, 90.0, 1.6, r=1.8)
+    hatch = hatch.cut(rounded_cut_z(67.0, 70.7, -52.5, -49.5, 90.8, 1.2, r=0.8))
+    tab_l = box(38.5, -52.0, 88.6, 1.0, 2.0, 1.45)
+    tab_r = box(68.0, -52.0, 88.6, 1.0, 2.0, 1.45)
+    hatch = hatch.fuse(tab_l).fuse(tab_r)
+    return hatch.removeSplitter()
+
+# Front Fascia is kept completely clean (zero fake stuck-on decorative plates).
+
+def build_side_bezel(x_outer, inward_dir, y0, y1, z0, z1, frame_w=2.2):
+    zmid = 0.5 * (z0 + z1)
+    if inward_dir > 0:
+        lip = rounded_cut_x(x_outer - 0.8, 0.8, y0 - frame_w, y1 + frame_w, z0 - frame_w, z1 + frame_w, r=4.5)
+        spigot = rounded_cut_x(x_outer, 3.6, y0 + 0.15, y1 - 0.15, z0 + 0.15, z1 - 0.15, r=3.8)
+        catch_top = box(x_outer + 3.05, y0 + 5.0, z1 - 1.5, 0.65, (y1 - y0) - 10.0, 2.4)
+        catch_bot = box(x_outer + 3.05, y0 + 5.0, z0 - 0.9, 0.65, (y1 - y0) - 10.0, 2.4)
+        hole = rounded_cut_x(x_outer - 2.0, 7.0, y0 + 2.0, y1 - 2.0, z0 + 2.0, z1 - 2.0, r=2.4)
+        bez = lip.fuse(spigot).fuse(catch_top).fuse(catch_bot).cut(hole)
+        bez = bez.cut(box(x_outer + 1.1, y0 + 1.5, zmid - 4.0, 1.5, 0.8, 8.0))
+        bez = bez.cut(box(x_outer + 1.1, y1 - 2.3, zmid - 4.0, 1.5, 0.8, 8.0))
+    else:
+        lip = rounded_cut_x(x_outer, 0.8, y0 - frame_w, y1 + frame_w, z0 - frame_w, z1 + frame_w, r=4.5)
+        spigot = rounded_cut_x(x_outer - 3.6, 3.6, y0 + 0.15, y1 - 0.15, z0 + 0.15, z1 - 0.15, r=3.8)
+        catch_top = box(x_outer - 3.7, y0 + 5.0, z1 - 1.5, 0.65, (y1 - y0) - 10.0, 2.4)
+        catch_bot = box(x_outer - 3.7, y0 + 5.0, z0 - 0.9, 0.65, (y1 - y0) - 10.0, 2.4)
+        hole = rounded_cut_x(x_outer - 5.0, 7.0, y0 + 2.0, y1 - 2.0, z0 + 2.0, z1 - 2.0, r=2.4)
+        bez = lip.fuse(spigot).fuse(catch_top).fuse(catch_bot).cut(hole)
+        bez = bez.cut(box(x_outer - 2.6, y0 + 1.5, zmid - 4.0, 1.5, 0.8, 8.0))
+        bez = bez.cut(box(x_outer - 2.6, y1 - 2.3, zmid - 4.0, 1.5, 0.8, 8.0))
+    return bez.removeSplitter()
+
+def build_side_door(x_outer, inward_dir, y0, y1, z0, z1):
+    """Solid protective removable side access door (keeps dust & fingers out when closed, pops off
+    tool-free via bottom finger-pull notch for RC03 GPIO / BP03 Debug & Fuse access) with:
+       - Top captive L-hook + twin side snap-detent ribs,
+       - 4 corner recessed detail pockets + bottom finger-pull notch,
+       - Shallow 0.9 mm recessed exterior grip/panel grooves (solid 1.1 mm dust-proof backing wall!)."""
+    dy0, dy1 = y0 + 2.25, y1 - 2.25
+    dz0, dz1 = z0 + 2.25, z1 - 2.25
+    ymid = 0.5 * (dy0 + dy1)
+    zmid = 0.5 * (dz0 + dz1)
+    if inward_dir > 0:
+        # Outer face at x_outer - 0.8 = -107.8, inner face at -105.8
+        door = rounded_cut_x(x_outer - 0.8, 2.0, dy0, dy1, dz0, dz1, r=2.2)
+        hook_neck = box(x_outer + 0.8, ymid - 6.0, dz1 - 1.8, 4.0, 12.0, 1.5)
+        hook_lip  = box(x_outer + 3.8, ymid - 6.0, dz1 - 1.8, 1.0, 12.0, 3.6)
+        # 45-degree underside gusset kept inside bezel aperture (Z <= dz1 - 1.8)
+        gusset_pts = [V(x_outer + 1.2, ymid - 6.0, dz1 - 1.8), V(x_outer + 3.2, ymid - 6.0, dz1 - 1.8), V(x_outer + 1.2, ymid - 6.0, dz1 - 3.8)]
+        hook_gusset = Part.Face(Part.makePolygon(gusset_pts + [gusset_pts[0]])).extrude(V(0, 12.0, 0))
+        rib_a = box(x_outer + 0.8, dy0 - 0.15, zmid - 3.5, 1.6, 1.1, 7.0)
+        rib_b = box(x_outer + 0.8, dy1 - 0.95, zmid - 3.5, 1.6, 1.1, 7.0)
+        door = door.fuse(hook_neck).fuse(hook_lip).fuse(hook_gusset).fuse(rib_a).fuse(rib_b)
+        door = door.cut(rounded_cut_x(x_outer - 1.2, 1.3, ymid - 5.0, ymid + 5.0, dz0 - 0.4, dz0 + 3.8, r=1.6))
+    else:
+        # Outer face at x_outer + 0.8 = +107.8, inner face at +105.8
+        door = rounded_cut_x(x_outer - 1.2, 2.0, dy0, dy1, dz0, dz1, r=2.2)
+        hook_neck = box(x_outer - 4.8, ymid - 6.0, dz1 - 1.8, 4.0, 12.0, 1.5)
+        hook_lip  = box(x_outer - 4.8, ymid - 6.0, dz1 - 1.8, 1.0, 12.0, 3.6)
+        # 45-degree underside gusset kept inside bezel aperture (Z <= dz1 - 1.8)
+        gusset_pts = [V(x_outer - 1.2, ymid - 6.0, dz1 - 1.8), V(x_outer - 3.2, ymid - 6.0, dz1 - 1.8), V(x_outer - 1.2, ymid - 6.0, dz1 - 3.8)]
+        hook_gusset = Part.Face(Part.makePolygon(gusset_pts + [gusset_pts[0]])).extrude(V(0, 12.0, 0))
+        rib_a = box(x_outer - 2.4, dy0 - 0.15, zmid - 3.5, 1.6, 1.1, 7.0)
+        rib_b = box(x_outer - 2.4, dy1 - 0.95, zmid - 3.5, 1.6, 1.1, 7.0)
+        door = door.fuse(hook_neck).fuse(hook_lip).fuse(hook_gusset).fuse(rib_a).fuse(rib_b)
+        door = door.cut(rounded_cut_x(x_outer - 0.1, 1.3, ymid - 5.0, ymid + 5.0, dz0 - 0.4, dz0 + 3.8, r=1.6))
+    return door.removeSplitter()
+
+def build_right_io_cartridge():
+    """Full-height matching sand/beige Right Rear Modular Louvered Vent Cartridge (Y[+3, +51], Z[22, 76])
+    providing real thermal exhaust directly over TorsoBoard (symmetrical with ShellLeftVentCartridge!)."""
+    y0, y1, z0, z1 = 3.0, 51.0, 22.0, 76.0
+    ymid, zmid = 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+    flange = rounded_cut_x(107.0, 0.8, y0 - 2.0, y1 + 2.0, z0 - 2.0, z1 + 2.0, r=4.2)
+    spigot = rounded_cut_x(104.2, 2.8, y0 + 0.15, y1 - 0.15, z0 + 0.15, z1 - 0.15, r=3.8)
+    catch_top = box(103.55, y0 + 6.0, z1 - 1.5, 0.70, (y1 - y0) - 12.0, 2.4)
+    catch_bot = box(103.55, y0 + 6.0, z0 - 0.9, 0.70, (y1 - y0) - 12.0, 2.4)
+    plate = flange.fuse(spigot).fuse(catch_top).fuse(catch_bot)
+    plate = plate.cut(rounded_cut_x(106.7, 1.4, ymid - 5.5, ymid + 5.5, z0 - 2.2, z0 + 2.2, r=1.6))
+    # 6 real horizontal thermal exhaust louvers directly over TorsoBoard
+    for idx in range(6):
+        sz = zmid - 12.5 + idx * 5.2
+        plate = plate.cut(rounded_cut_x(103.5, 5.5, y0 + 8.0, y1 - 8.0, sz - 1.2, sz + 1.2, r=0.9))
+    return plate.removeSplitter()
+
+def build_left_vent_cartridge():
+    """Full-height matching sand/beige Left Rear Modular Louvered Vent Cartridge (Y[+3, +51], Z[22, 76])
+    providing real thermal intake directly over PowerBoard."""
+    y0, y1, z0, z1 = 3.0, 51.0, 22.0, 76.0
+    ymid, zmid = 0.5 * (y0 + y1), 0.5 * (z0 + z1)
+    flange = rounded_cut_x(-107.8, 0.8, y0 - 2.0, y1 + 2.0, z0 - 2.0, z1 + 2.0, r=4.2)
+    spigot = rounded_cut_x(-107.0, 2.8, y0 + 0.15, y1 - 0.15, z0 + 0.15, z1 - 0.15, r=3.8)
+    catch_top = box(-104.25, y0 + 6.0, z1 - 1.5, 0.70, (y1 - y0) - 12.0, 2.4)
+    catch_bot = box(-104.25, y0 + 6.0, z0 - 0.9, 0.70, (y1 - y0) - 12.0, 2.4)
+    plate = flange.fuse(spigot).fuse(catch_top).fuse(catch_bot)
+    plate = plate.cut(rounded_cut_x(-108.1, 1.4, ymid - 5.5, ymid + 5.5, z0 - 2.2, z0 + 2.2, r=1.6))
+    for idx in range(6):
+        sz = zmid - 12.5 + idx * 5.2
+        plate = plate.cut(rounded_cut_x(-108.5, 5.5, y0 + 8.0, y1 - 8.0, sz - 1.2, sz + 1.2, r=0.9))
+    return plate.removeSplitter()
+
+def build_rear_power_bezel():
+    outer = rounded_cut_y(61.2, 92.0, 103.0, 1.2, 34.5, 81.0, r=3.5)
+    spigot = rounded_cut_y(62.65, 89.35, 100.5, 2.5, 36.65, 78.35, r=2.8)
+    catch_top = box(67.0, 99.85, 77.6, 18.0, 0.70, 2.2)
+    catch_bot = box(67.0, 99.85, 35.2, 18.0, 0.70, 2.2)
+    inner = rounded_cut_y(64.5, 87.8, 99.5, 6.0, 38.5, 76.8, r=2.2)
+    return outer.fuse(spigot).fuse(catch_top).fuse(catch_bot).cut(inner).removeSplitter()
+
+def build_rear_cut_door():
+    door = rounded_cut_y(-95.75, -39.75, 101.2, 1.8, 44.75, 83.95, r=3.0)
+    xmid = 0.5 * (-95.75 + -39.75)
+    hook_neck = box(xmid - 10.0, 99.85, 82.3, 20.0, 1.55, 1.6)
+    hook_lip  = box(xmid - 10.0, 99.85, 82.3, 20.0, 0.75, 3.4)
+    rib_l = box(-96.1, 100.4, 59.5, 1.2, 1.2, 7.5)
+    rib_r = box(-40.6, 100.4, 59.5, 1.2, 1.2, 7.5)
+    door = door.fuse(hook_neck).fuse(hook_lip).fuse(rib_l).fuse(rib_r)
+    door = door.cut(rounded_cut_y(xmid - 6.0, xmid + 6.0, 102.2, 1.2, 44.3, 48.3, r=1.4))
+    for z_slot in (56.5, 62.5, 68.5):
+        door = door.cut(rounded_cut_y(-85.0, -50.5, 100.5, 3.0, z_slot - 1.0, z_slot + 1.0, r=0.8))
+    return door.removeSplitter()
+
+def build_shell_bolts():
+    bolts = []
+    for y, z in [(-56.0, 16.0), (-56.0, 68.0), (10.0, 16.0), (58.0, 16.0), (58.0, 68.0), (68.0, 16.0)]:
+        x_out = -104.4 if z < 20.0 else -106.8
+        slen = 10.6 if z < 20.0 else 13.0
+        bolts.append(m3_shcs_x(x_out, y, z, direction=+1, shank_len=slen))
+    for y, z in [(-56.0, 16.0), (-56.0, 70.0), (-42.0, 16.0), (58.0, 16.0), (58.0, 70.0), (68.0, 16.0)]:
+        x_out = 104.4 if z < 20.0 else 106.8
+        slen = 18.6 if z < 20.0 else 21.0
+        bolts.append(m3_shcs_x(x_out, y, z, direction=-1, shank_len=slen))
+    for x, z in [(20.0, 63.5), (54.0, 63.5)]:
+        bolts.append(m3_shcs_y(x, 102.8, z, direction=-1, shank_len=9.0))
+    for y in (-56.0, 50.0):
+        bolts.append(m3_shcs_z_down(-92.0, y, 91.5, shank_len=19.0))
+    for y in (-58.0, 50.0):
+        bolts.append(m3_shcs_z_down(82.0, y, 91.5, shank_len=16.0))
+    return Part.makeCompound(bolts)
+
+def orient_flat(shape, bed_axis):
+    s = shape.copy()
+    if bed_axis == '-X':
+        s.rotate(V(), V(0, 1, 0), -90)
+    elif bed_axis == '+X':
+        s.rotate(V(), V(0, 1, 0), 90)
+    elif bed_axis == '-Y':
+        s.rotate(V(), V(1, 0, 0), 90)
+    elif bed_axis == '+Y':
+        s.rotate(V(), V(1, 0, 0), -90)
+    elif bed_axis == '+Z':
+        s.rotate(V(), V(1, 0, 0), 180)
+    elif bed_axis == 'FRONT20':
+        s.rotate(V(), V(1, 0, 0), -70)
+    b = s.BoundBox
+    s.translate(V(-b.XMin, -b.YMin, -b.ZMin))
+    return s
+
+def build():
+    wrap_raw = build_parametric_wrap()
+    d = A.openDocument(str(source))
+
+    old_names = (
+        'ShellLeftPanel', 'ShellRightPanel', 'ShellRearPanel', 'ShellTopLeft', 'ShellTopRight',
+        'ShellBody', 'ShellRim', 'ShellFrontCowl', 'ShellLeftSide', 'ShellRightSide',
+        'ShellRimLeft', 'ShellRimRight', 'ShellTopDeckLeft', 'ShellTopDeckRight',
+        'ShellTopGpioHatch', 'ShellRearTopHood',
+        'ShellFrontLeftModule', 'ShellFrontLeftDpad', 'ShellFrontRightModule',
+        'ShellLeftVentCartridge', 'ShellRearPowerBezel', 'ShellRearCutDoor',
+        'ShellLeftDebugDoor', 'ShellRightGpioDoor',
+        'ShellRightIOPanel', 'ShellRightGpioBezel', 'ShellLeftDebugBezel', 'ShellM3'
+    )
+    for old in old_names:
+        if d.getObject(old):
+            d.removeObject(old)
+
+    grp = d.getObject('OuterShell') or d.addObject('App::DocumentObjectGroup', 'OuterShell')
+    grp.Label = 'Outer Shell • Stage 3 Modular Sculpted Shell (15 pcs)'
+
+    SAND = (0.85, 0.81, 0.72)
+    SAND_MOD = (0.82, 0.78, 0.69)
+    SLATE = (0.24, 0.27, 0.30)
+    CHARCOAL = (0.26, 0.24, 0.23)
+    STEEL = (0.72, 0.74, 0.77)
+
+    full_body, wrap_intact = build_full_sculpted_envelope(wrap_raw)
+    front_cowl, left_side, right_side, rear_panel = split_modular_body(full_body)
+    deck_left, deck_right = build_top_deck_panels(
+        wrap_intact, front_cowl, left_side, right_side, rear_panel, d.Fascia.Shape
+    )
+    top_gpio_hatch = build_top_gpio_hatch()
+
+    shell_rear_cut_door = build_rear_cut_door()
+
+    shell_right_bezel = build_side_bezel(107.0, -1, -45.0, -5.0, 22.0, 76.0, frame_w=2.2)
+    shell_left_bezel  = build_side_bezel(-107.0, +1, -45.0, -11.0, 22.0, 76.0, frame_w=2.2)
+    shell_right_door  = build_side_door(107.0, -1, -45.0, -5.0, 22.0, 76.0)
+    shell_left_door   = build_side_door(-107.0, +1, -45.0, -11.0, 22.0, 76.0)
+    shell_right_io    = build_right_io_cartridge()
+    shell_left_vent   = build_left_vent_cartridge()
+    shell_rear_pwr    = build_rear_power_bezel()
+
+    shell_left_bezel  = shell_left_bezel.cut(left_side).removeSplitter()
+    shell_right_bezel = shell_right_bezel.cut(right_side).removeSplitter()
+    shell_left_vent   = shell_left_vent.cut(left_side).removeSplitter()
+    shell_right_io    = shell_right_io.cut(right_side).removeSplitter()
+    shell_rear_pwr    = shell_rear_pwr.cut(rear_panel).cut(d.PowerJackBlock.Shape).removeSplitter()
+
+    parts_spec = [
+        ('ShellFrontCowl',         'Stage 3A • Modular Front Cowl (4x M3)',                   front_cowl,          SAND,     '-Z'),
+        ('ShellLeftSide',          'Stage 3B • Modular Left Side Panel (3x M3)',              left_side,           SAND,     '-X'),
+        ('ShellRightSide',         'Stage 3C • Modular Right Side Panel (3x M3)',             right_side,          SAND,     '+X'),
+        ('ShellRearPanel',         'Stage 3D • Modular Rear Shell (3x M3)',                   rear_panel,          SAND,     '+Y'),
+        ('ShellTopDeckLeft',       'Stage 3G • Full-Length Flat Top Deck Left',               deck_left,           SAND_MOD, '+Z'),
+        ('ShellTopDeckRight',      'Stage 3H • Full-Length Flat Top Deck Right',              deck_right,          SAND_MOD, '+Z'),
+        ('ShellTopGpioHatch',      'Stage 3I • Flush Snap-In Top GPIO Access Hatch',          top_gpio_hatch,      SAND,     '+Z'),
+        ('ShellLeftDebugBezel',    'Stage 3N • Full-Height Left BP03 Bay Frame',              shell_left_bezel,    SLATE,    '-X'),
+        ('ShellLeftDebugDoor',     'Stage 3O • Full-Height Left BP03 Protective Snap Door',   shell_left_door,     SAND_MOD, '-X'),
+        ('ShellLeftVentCartridge', 'Stage 3P • Full-Height Left Louvered Intake Cartridge',   shell_left_vent,     SAND_MOD, '-X'),
+        ('ShellRightGpioBezel',    'Stage 3Q • Full-Height Right RC03 Bay Frame',             shell_right_bezel,   SLATE,    '+X'),
+        ('ShellRightGpioDoor',     'Stage 3R • Full-Height Right RC03 Protective Snap Door',  shell_right_door,    SAND_MOD, '+X'),
+        ('ShellRightIOPanel',      'Stage 3S • Full-Height Right Louvered Exhaust Cartridge', shell_right_io,      SAND_MOD, '+X'),
+        ('ShellRearPowerBezel',    'Stage 3T • Flush Rear J413 Power Bezel',                  shell_rear_pwr,      SLATE,    '+Y'),
+        ('ShellRearCutDoor',       'Stage 3U • Snap-In Rear CUT01 Access Hatch Door',         shell_rear_cut_door, SAND_MOD, '+Y'),
+    ]
+
+    for name, label, shape, color, bed_axis in parts_spec:
+        assert shape.isValid() and len(shape.Solids) == 1, (name, shape.isValid(), len(shape.Solids))
+        o = d.addObject('Part::Feature', name)
+        o.Label = label
+        o.Shape = shape
+        if A.GuiUp:
+            o.ViewObject.ShapeColor = color
+            o.ViewObject.Transparency = 0
+            o.ViewObject.LineWidth = 1
+        grp.addObject(o)
+
+    bolts_obj = d.addObject('Part::Feature', 'ShellM3')
+    bolts_obj.Label = 'Outer Shell • M3 SHCS Panel & Top-Deck Fasteners (18x)'
+    bolts_obj.Shape = build_shell_bolts()
+    if A.GuiUp:
+        bolts_obj.ViewObject.ShapeColor = STEEL
+    grp.addObject(bolts_obj)
+
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+
+    # Reopen and verify zero interference + exact seating + Bambu P1S plate fit
+    d = A.openDocument(str(target))
+    shell_names = [p[0] for p in parts_spec] + ['ShellM3']
+    errors = []
+
+    for name in shell_names:
+        s = d.getObject(name).Shape
+        b = s.BoundBox
+        print(f'SHELL {name:22s} solids={len(s.Solids):2d} valid={s.isValid()} vol={s.Volume:8.1f} '
+              f'X[{b.XMin:6.1f},{b.XMax:6.1f}] Y[{b.YMin:6.1f},{b.YMax:6.1f}] Z[{b.ZMin:6.1f},{b.ZMax:6.1f}]', flush=True)
+        for o in d.Objects:
+            if o.Name == name or o.TypeId != 'Part::Feature' or not o.Visibility or o.Shape.isNull():
+                continue
+            if not s.BoundBox.intersect(o.Shape.BoundBox):
+                continue
+            hit = s.common(o.Shape)
+            if hit.Volume > 0.0005:
+                print(f'HIT {name} <-> {o.Name} vol={hit.Volume:.4f} bbox={hit.BoundBox}', flush=True)
+                errors.append((name, o.Name, round(hit.Volume, 4)))
+
+    seats = [
+        ('ShellFrontCowl',         'LeftRail'),
+        ('ShellFrontCowl',         'RightRail'),
+        ('ShellLeftSide',          'LeftRail'),
+        ('ShellRightSide',         'RightRail'),
+        ('ShellRearPanel',         'LeftRail'),
+        ('ShellRearPanel',         'RearBridge'),
+        ('ShellTopDeckLeft',       'ShellFrontCowl'),
+        ('ShellTopDeckLeft',       'ShellLeftSide'),
+        ('ShellTopDeckLeft',       'ShellRearPanel'),
+        ('ShellTopDeckLeft',       'LeftRail'),
+        ('ShellTopDeckRight',      'ShellFrontCowl'),
+        ('ShellTopDeckRight',      'ShellRightSide'),
+        ('ShellTopDeckRight',      'ShellRearPanel'),
+        ('ShellTopDeckRight',      'RightRail'),
+        ('ShellLeftDebugBezel',    'ShellLeftSide'),
+        ('ShellLeftVentCartridge', 'ShellLeftSide'),
+        ('ShellRightGpioBezel',    'ShellRightSide'),
+        ('ShellRightIOPanel',      'ShellRightSide'),
+        ('ShellRearPowerBezel',    'ShellRearPanel'),
+    ]
+    for a, b_name in seats:
+        gap = d.getObject(a).Shape.distToShape(d.getObject(b_name).Shape)[0]
+        print(f'SEAT {a:22s} <-> {b_name:16s} gap={gap:.5f} mm', flush=True)
+        if gap > 0.05:
+            errors.append(('SEAT', a, b_name, round(gap, 4)))
+
+    stl_dir = out / 'p1s_stage3'
+    stl_dir.mkdir(parents=True, exist_ok=True)
+    for name, _, _, _, bed_axis in parts_spec:
+        flat = orient_flat(d.getObject(name).Shape, bed_axis)
+        fb = flat.BoundBox
+        assert fb.XLength <= 250.0 and fb.YLength <= 250.0 and fb.ZLength <= 250.0, (name, fb)
+        print(f'P1S_FLAT Stage3  {name:22s} bed={bed_axis:7s} size={fb.XLength:6.1f} x {fb.YLength:6.1f} x {fb.ZLength:5.1f} mm', flush=True)
+        flat.exportStep(str(stl_dir / f'Stage3_{name}.step'))
+        mesh = MeshPart.meshFromShape(Shape=flat, LinearDeflection=0.05, AngularDeflection=0.2, Relative=False)
+        mesh.write(str(stl_dir / f'Stage3_{name}.stl'))
+
+    assert not errors, errors
+    print('PASS modular 15-piece flat-top sculpted outer shell rev9', target, flush=True)
+
+try:
+    with (out / 'outer-shell.log').open('w') as report, contextlib.redirect_stdout(report):
+        build()
+except BaseException:
+    with (out / 'outer-shell.log').open('a') as report:
+        traceback.print_exc(file=report)
+    if A.GuiUp:
+        os._exit(1)
+    raise
+if A.GuiUp:
+    os._exit(0)

@@ -1,0 +1,616 @@
+"""Build the 3-stage, Bambu P1S flat-printable modular internal base (Adversarially Hardened Rev 2):
+  Layer 1 (Stage 1A): Interlocking 3-piece Base Plate (BasePlateCenter, BasePlateLeft, BasePlateRight)
+                      with 0.15 mm printable dovetail clearance + 5.0 mm thick bolted splice bars
+                      (BaseSpliceL, BaseSpliceR) fastened from underneath via flush-counterbored M3x8 SHCS
+                      into full-depth Ø4.0x4.6 mm heat-set insert pockets.
+  Layer 2 (Stage 1B): Structural mounting frame (LeftRail, RightRail, RearBridge — flat-top +Z printable)
+                      with full front/rear/top M3 heat-set datums for Stage 3 modular outer shell.
+  Layer 3 (Stage 2):  Zero-overhang modular PCB carriers (LeftBayTray, RightBayTray, CutLoopMount, PowerJackBlock).
+  + Complete modeled M3 SHCS fastener set (BaseJointM3 — 27x bolts) and flat-oriented Bambu P1S STL/STEP exports.
+
+Run in isolated batch mode:
+  P4_BATCH=1 P4_SOURCE=<idc.FCStd> P4_OUT=<staging_dir> freecadcmd tools/p4-modular-base.FCMacro
+"""
+import FreeCAD as A
+import Part
+import MeshPart
+import os
+import traceback
+import contextlib
+from pathlib import Path
+
+if os.environ.get('P4_BATCH') != '1':
+    raise RuntimeError('Run only in isolated batch mode (P4_BATCH=1)')
+
+V = A.Vector
+source = Path(os.environ['P4_SOURCE'])
+out = Path(os.environ['P4_OUT'])
+target = out / 'modular-base.FCStd'
+assert target.resolve() != source.resolve()
+
+def box(x, y, z, l, w, h):
+    return Part.makeBox(l, w, h, V(x, y, z))
+
+def rounded_cut_x(x0, length, y0, y1, z0, z1, r=3.0):
+    b = box(x0, y0, z0, length, y1 - y0, z1 - z0)
+    edges = [e for e in b.Edges if e.BoundBox.XLength > length - 0.1]
+    return b.makeFillet(min(r, (y1 - y0) / 2.2, (z1 - z0) / 2.2), edges)
+
+def cyl_z(x, y, z, r, h):
+    return Part.makeCylinder(r, h, V(x, y, z), V(0, 0, 1))
+
+def cyl_x(x, y, z, r, l):
+    return Part.makeCylinder(r, l, V(x, y, z), V(1, 0, 0))
+
+def cyl_y(x, y, z, r, l):
+    return Part.makeCylinder(r, l, V(x, y, z), V(0, 1, 0))
+
+def m3_shcs_x(x_head_outer, y, z, direction=1, shank_len=8.0):
+    if direction > 0:
+        head = cyl_x(x_head_outer, y, z, 2.75, 2.5)
+        shank = cyl_x(x_head_outer + 2.5, y, z, 1.5, shank_len)
+    else:
+        head = cyl_x(x_head_outer - 2.5, y, z, 2.75, 2.5)
+        shank = cyl_x(x_head_outer - 2.5 - shank_len, y, z, 1.5, shank_len)
+    return head.fuse(shank)
+
+def m3_shcs_y(x, y_head_outer, z, direction=1, shank_len=8.0):
+    if direction > 0:
+        head = cyl_y(x, y_head_outer, z, 2.75, 2.5)
+        shank = cyl_y(x, y_head_outer + 2.5, z, 1.5, shank_len)
+    else:
+        head = cyl_y(x, y_head_outer - 2.5, z, 2.75, 2.5)
+        shank = cyl_y(x, y_head_outer - 2.5 - shank_len, z, 1.5, shank_len)
+    return head.fuse(shank)
+
+def m3_shcs_z_up(x, y, z_head_bottom, shank_len=6.0):
+    """M3 low-profile/SHCS screw inserted from underneath (head at z_head_bottom..+2.0, shank going +Z)."""
+    head = cyl_z(x, y, z_head_bottom, 2.75, 2.0)
+    shank = cyl_z(x, y, z_head_bottom + 2.0, 1.5, shank_len)
+    return head.fuse(shank)
+
+def dovetail_prism(x_seam, y_center, side_sign, clearance=0.0, z0=-5.0, h=80.0):
+    """Planar trapezoidal dovetail key protruding from x_seam toward side_sign (+1 or -1).
+    Positive clearance expands the female slot in BasePlateCenter by 0.15 mm for P1S fit."""
+    dx = (6.0 + clearance) * side_sign
+    half_neck = 4.0 + clearance
+    half_tip = 6.0 + clearance
+    pts = [
+        V(x_seam, y_center - half_neck, z0),
+        V(x_seam + dx, y_center - half_tip, z0),
+        V(x_seam + dx, y_center + half_tip, z0),
+        V(x_seam, y_center + half_neck, z0),
+        V(x_seam, y_center - half_neck, z0),
+    ]
+    return Part.Face(Part.makePolygon(pts)).extrude(V(0, 0, h))
+
+def build_splice_bars():
+    """Build 5.0 mm thick bolted splice bars with >=1.0 mm solid wall around every Ø4.0 mm heat-set pocket.
+    BaseSpliceR uses local 1.0-1.4 mm ears at the 6 insert Y positions to clear BasePlateCenter/Right bosses."""
+    splice_l = box(-69.0, -82.0, 10.0, 12.0, 166.0, 5.0)
+    splice_r = box(58.4, -82.0, 10.0, 8.0, 166.0, 5.0)
+    for y in (-76.0, -22.0, 78.0):
+        splice_r = splice_r.fuse(box(66.4, y - 3.5, 10.0, 1.0, 7.0, 5.0))
+    for y in (-66.0, -12.0, 68.0):
+        splice_r = splice_r.fuse(box(57.0, y - 3.5, 10.0, 1.4, 7.0, 5.0))
+
+    splice_bolts = []
+    for side, sx_wing, sx_ctr, splice in [
+        ('L', -66.0, -60.0, splice_l),
+        ('R',  64.4,  60.0, splice_r),
+    ]:
+        for y in (-76.0, -22.0, 78.0):
+            splice = splice.cut(cyl_z(sx_wing, y, 9.9, 2.0, 4.7))
+            splice_bolts.append(m3_shcs_z_up(sx_wing, y, 6.2, shank_len=6.0))
+        for y in (-66.0, -12.0, 68.0):
+            splice = splice.cut(cyl_z(sx_ctr, y, 9.9, 2.0, 4.7))
+            splice_bolts.append(m3_shcs_z_up(sx_ctr, y, 6.2, shank_len=6.0))
+        if side == 'L':
+            splice_l = splice.removeSplitter()
+        else:
+            splice_r = splice.removeSplitter()
+    return splice_l, splice_r, splice_bolts
+
+def build_modular_base_plates(orig_pan):
+    """Split monolithic Pan into 3 interlocking flat-printable plates with 0.15 mm printable dovetail
+    clearance + 2 thick (5.0 mm) heat-set splice bars bolted from underneath with flush counterbores."""
+    # Remove legacy fragile 50 mm PowerBoard vertical pillars flush to Z=10.0
+    clean_pan = orig_pan.cut(box(-65.0, -2.0, 10.0, 11.0, 72.0, 52.0))
+
+    key_ys = (-76.0, -22.0, 78.0)
+
+    # Male wing masks (exact nominal dovetail tongues)
+    left_mask = box(-120.0, -120.0, -5.0, 57.0, 240.0, 80.0)
+    for ky in key_ys:
+        left_mask = left_mask.fuse(dovetail_prism(-63.0, ky, +1, clearance=0.0))
+
+    right_mask = box(63.0, -120.0, -5.0, 57.0, 240.0, 80.0)
+    for ky in key_ys:
+        right_mask = right_mask.fuse(dovetail_prism(63.0, ky, -1, clearance=0.0))
+
+    # Female center cutout masks expanded by 0.15 mm on seams & dovetail flanks for real P1S assembly
+    left_cut = box(-120.0, -120.0, -5.0, 57.15, 240.0, 80.0)
+    for ky in key_ys:
+        left_cut = left_cut.fuse(dovetail_prism(-63.0, ky, +1, clearance=0.15))
+
+    right_cut = box(62.85, -120.0, -5.0, 57.15, 240.0, 80.0)
+    for ky in key_ys:
+        right_cut = right_cut.fuse(dovetail_prism(63.0, ky, -1, clearance=0.15))
+
+    center_mask = box(-120.0, -120.0, -5.0, 240.0, 240.0, 80.0).cut(left_cut).cut(right_cut)
+
+    plate_left = clean_pan.common(left_mask).removeSplitter()
+    plate_right = clean_pan.common(right_mask).removeSplitter()
+    plate_center = clean_pan.common(center_mask).removeSplitter()
+
+    # 5.0 mm thick bolted splice bars spanning each seam at Z[10.0, 15.0] (clears Fascia/D24V90F5/TorsoBoard Z>=15.76)
+    # Full 4.6 mm deep M3 heat-set insert pockets from underside (Z[10.0, 14.6]); bolts enter from bottom (Z=6.0)
+    splice_l, splice_r, splice_bolts = build_splice_bars()
+    for side, sx_wing, sx_ctr in [('L', -66.0, -60.0), ('R', 64.4, 60.0)]:
+        for y in (-76.0, -22.0, 78.0):
+            # Bottom counterbore (Z[6.0, 8.2]) + Ø3.4 mm through-clearance in 4 mm wing plate
+            if side == 'L':
+                plate_left = plate_left.cut(cyl_z(sx_wing, y, 5.9, 3.0, 2.3))
+                plate_left = plate_left.cut(cyl_z(sx_wing, y, 5.9, 1.7, 4.3))
+            else:
+                plate_right = plate_right.cut(cyl_z(sx_wing, y, 5.9, 3.0, 2.3))
+                plate_right = plate_right.cut(cyl_z(sx_wing, y, 5.9, 1.7, 4.3))
+        for y in (-66.0, -12.0, 68.0):
+            plate_center = plate_center.cut(cyl_z(sx_ctr, y, 5.9, 3.0, 2.3))
+            plate_center = plate_center.cut(cyl_z(sx_ctr, y, 5.9, 1.7, 4.3))
+
+    return plate_center.removeSplitter(), plate_left.removeSplitter(), plate_right.removeSplitter(), splice_l, splice_r, splice_bolts
+
+def build_left_rail():
+    """Structural Left Chassis Rail with open side-bay truss windows (BP03 debug + PowerBoard intake).
+    Prints FLAT on outer X=-95 face."""
+    rail = box(-95.0, -64.0, 10.0, 6.0, 134.0, 65.0)
+    rail = rail.fuse(box(-95.0, -52.0, 10.0, 18.0, 110.0, 11.0))
+    rail = rail.fuse(box(-95.0, 67.2, 10.0, 14.0, 2.8, 65.0))
+    # 2.0 mm lower rear boss behind (Y=68.0, Z=16.0) shell insert so Ø4.0 pocket has full solid wall
+    rail = rail.fuse(box(-95.0, 70.0, 10.0, 6.0, 2.0, 12.0))
+    # LeftBayTray support ledges under the 3 solid vertical posts only (keeps both bays wide open)
+    rail = rail.fuse(box(-89.0, -64.0, 38.0, 6.0, 19.0, 7.0))
+    rail = rail.fuse(box(-89.0, -11.0, 38.0, 6.0, 14.0, 7.0))
+    rail = rail.fuse(box(-89.0,  51.0, 38.0, 6.0, 16.2, 7.0))
+
+    # Open truss windows aligned with ShellLeftDebugDoor (Y[-45,-11]) & ShellLeftVentCartridge (Y[3,51])
+    rail = rail.cut(rounded_cut_x(-96.0, 14.0, -45.0, -11.0, 22.0, 67.0, r=3.0))
+    rail = rail.cut(rounded_cut_x(-96.0, 14.0,   3.0,  51.0, 22.0, 67.0, r=3.0))
+
+    # Pan FrameM3x12 bolt pilots on bottom Z=10 (matching existing FrameM3x12 & FrameM3x001)
+    for y in (-5.0, 45.0):
+        rail = rail.cut(cyl_z(-82.0, y, 10.0, 1.30, 11.0))
+
+    # Counterbored M3x8 through-holes from outer X=-95 for LeftBayTray (Z=47.5, aligned with solid posts)
+    for y in (-54.0, -4.0, 58.0):
+        rail = rail.cut(cyl_x(-95.1, y, 47.5, 3.0, 3.1))
+        rail = rail.cut(cyl_x(-95.1, y, 47.5, 1.7, 6.5))
+
+    # CutLoopMount M3 heat-set insert pockets on rear rib face Y=70 (stays inside Y[67.2, 70.0] clear of LeftBayTray)
+    for z in (51.15, 70.0):
+        rail = rail.cut(cyl_y(-86.0, 67.3, z, 2.0, 3.0))
+
+    # Outer shell M3 heat-set insert pockets (FrontCowl: -56/16 & -56/68; LeftSide: 10/16, 58/16, 58/68; RearPanel: 68/16)
+    for y, z in [(-56.0, 16.0), (-56.0, 68.0), (10.0, 16.0), (58.0, 16.0), (58.0, 68.0), (68.0, 16.0)]:
+        rail = rail.cut(cyl_x(-95.1, y, z, 2.0, 5.1))
+
+    # Top deck + rim clamping M3 heat-set insert pockets on top face Z=75 (rear moved to Y=50.0 clear of RearTopHood)
+    for y in (-56.0, 50.0):
+        rail = rail.cut(cyl_z(-92.0, y, 69.5, 2.0, 6.0))
+
+    return rail.removeSplitter()
+
+def build_left_bay_tray():
+    """Modular BP03 + PowerBoard carrier sled. Prints 100% FLAT on Z=45 bottom face (0.0 mm2 overhang!)."""
+    tray = box(-89.0, -66.5, 45.0, 52.0, 7.0, 5.0)
+    tray = tray.fuse(box(-89.0, -20.5, 45.0, 52.0, 7.0, 5.0))
+    tray = tray.fuse(box(-89.0, -66.5, 45.0, 8.0, 133.5, 5.0))
+    tray = tray.fuse(box(-43.0, -66.5, 45.0, 6.0, 53.0, 5.0))
+
+    # Four BP03 M2.5 standoffs up to Z=53.0
+    for x in (-84.5, -39.5):
+        for y in (-64.0, -16.0):
+            tray = tray.fuse(cyl_z(x, y, 45.0, 2.6, 8.0))
+            tray = tray.cut(cyl_z(x, y, 48.0, 1.25, 5.5))
+
+    # PowerBoard shelf arms extending all the way down to Z=45.0 (zero overhang, 3x stiffer!)
+    tray = tray.fuse(box(-89.0, 0.0, 45.0, 8.0, 67.0, 12.59))
+    tray = tray.fuse(box(-89.0, 0.0, 45.0, 35.0, 8.0, 12.59))
+    tray = tray.fuse(box(-89.0, 60.0, 45.0, 35.0, 7.0, 12.59))
+    for y in (4.0, 64.0):
+        tray = tray.cut(cyl_z(-59.0, y, 51.0, 1.25, 7.0))
+
+    # M3 heat-set insert pockets on outer X=-89 face mating with LeftRail solid posts
+    for y in (-54.0, -4.0, 58.0):
+        tray = tray.cut(cyl_x(-89.1, y, 47.5, 2.0, 5.1))
+
+    return tray.removeSplitter()
+
+def build_right_rail():
+    """Structural Right Chassis Rail with open side-bay truss windows (RC03 GPIO + TorsoBoard exhaust).
+    Prints FLAT on outer X=+87 face."""
+    rail = box(77.0, -64.0, 10.0, 10.0, 134.0, 68.0)
+    rail = rail.fuse(box(79.0, 64.0, 54.0, 8.0, 32.0, 24.0))
+    # 2.0 mm lower rear boss behind (Y=68.0, Z=16.0) shell insert so Ø4.0 pocket has full solid wall
+    rail = rail.fuse(box(77.0, 70.0, 10.0, 10.0, 2.0, 12.0))
+
+    # Open truss windows aligned with ShellRightGpioDoor (Y[-45,-5]) & ShellRightIOPanel louvers (Y[11,50])
+    # plus upper wire relief (Y[-32,-4], Z[55,80]) for LinkSupply0/1, LinkMotor0/1, LinkServoTTL
+    rail = rail.cut(rounded_cut_x(76.5, 11.0, -45.0,  3.5, 22.0, 70.0, r=3.0))
+    rail = rail.cut(box(76.5, -32.0, 55.0, 11.0, 28.0, 25.0))
+    rail = rail.cut(rounded_cut_x(76.5, 11.0,  11.0, 50.0, 22.0, 69.0, r=3.0))
+
+    # Pan FrameM3x12 bolt pilots on bottom Z=10 (matching existing FrameM3x002 & FrameM3x003)
+    for y in (-5.0, 45.0):
+        rail = rail.cut(cyl_z(82.0, y, 10.0, 1.30, 11.0))
+
+    # Counterbored M3x8 through-holes from outer X=87 for RightBayTray (Z=54.75 centered in 5.5 mm tray)
+    for y in (-49.5, 7.5):
+        rail = rail.cut(cyl_x(84.0, y, 54.75, 3.0, 3.1))
+        rail = rail.cut(cyl_x(76.9, y, 54.75, 1.7, 10.2))
+
+    # M3 heat-set insert pockets on rear face Y=96 for PowerJackBlock
+    for z in (60.0, 72.0):
+        rail = rail.cut(cyl_y(83.0, 90.5, z, 2.0, 6.0))
+
+    # Counterbored M3x10 through-hole from outer X=87 inward into RearBridge heat-set insert at X=79
+    # (Y=92.5 leaves 0.5 mm solid wall to Y=96.0 rear face; Z=64.0 centers cleanly in RearBridge boss)
+    rail = rail.cut(cyl_x(84.0, 92.5, 64.0, 3.0, 3.1))
+    rail = rail.cut(cyl_x(78.9, 92.5, 64.0, 1.7, 8.2))
+
+    # Outer shell M3 heat-set insert pockets (FrontCowl: -56/16 & -56/70; RightSide: -42/16, 58/16, 58/70; RearPanel: 68/16)
+    for y, z in [(-56.0, 16.0), (-56.0, 70.0), (-42.0, 16.0), (58.0, 16.0), (58.0, 70.0), (68.0, 16.0)]:
+        rail = rail.cut(cyl_x(82.0, y, z, 2.0, 5.1))
+
+    # Top deck + rim clamping M3 heat-set insert pockets on top face Z=78 (rear moved to Y=50.0 clear of RearTopHood)
+    for y in (-58.0, 50.0):
+        rail = rail.cut(cyl_z(82.0, y, 72.5, 2.0, 6.0))
+
+    return rail.removeSplitter()
+
+def build_right_bay_tray():
+    """Modular RC03 carrier sled. Prints FLAT on Z=52.0 bottom face (0.0 mm2 overhang!, 5.5 mm rail gives 0.75 mm wall above/below Ø4.0 insert)."""
+    tray = box(31.0, -52.0, 52.0, 46.0, 5.0, 5.5)
+    tray = tray.fuse(box(31.0, 5.0, 52.0, 46.0, 5.0, 5.5))
+    tray = tray.fuse(box(70.0, -52.0, 52.0, 7.0, 62.0, 5.5))
+
+    for x in (33.5, 72.5):
+        for y in (-49.5, 7.5):
+            tray = tray.fuse(cyl_z(x, y, 52.0, 2.5, 8.0))
+            tray = tray.cut(cyl_z(x, y, 55.0, 1.25, 5.5))
+
+    for y in (-49.5, 7.5):
+        tray = tray.cut(cyl_x(71.9, y, 54.75, 2.0, 5.2))
+
+    return tray.removeSplitter()
+
+def build_cut_loop_mount():
+    """Modular CUT01 vertical isolation carrier (Rev 6: flipped CutLoop lowered to Z[43.90, 89.90],
+    shifted -2.2 mm in X). Prints FLAT on Y=70 front face (0.0 mm2 overhang!)."""
+    z_cut = 43.90
+    mnt = box(-101.2, 70.0, z_cut + 1.0, 5.0, 3.5, 44.0)
+    mnt = mnt.fuse(box(-44.2, 70.0, z_cut + 1.0, 5.0, 3.5, 44.0))
+    mnt = mnt.fuse(box(-101.2, 70.0, 59.0, 62.0, 3.5, 5.0))
+    mnt = mnt.fuse(box(-101.2, 70.0, 68.0, 20.2, 3.5, 5.0))
+    mnt = mnt.fuse(box(-96.2, 70.0, 48.65, 15.2, 3.5, 5.0))
+
+    for x in (-98.7, -41.7):
+        for h in (z_cut + 3.5, z_cut + 42.5):
+            mnt = mnt.fuse(cyl_y(x, 72.0, h, 2.5, 7.0))
+            mnt = mnt.cut(cyl_y(x, 73.0, h, 1.25, 7.0))
+
+    for z in (51.15, 70.0):
+        mnt = mnt.cut(cyl_y(-86.0, 69.9, z, 1.7, 4.0))
+
+    mnt = mnt.cut(cyl_y(-40.7, 69.9, 61.5, 1.7, 4.0))
+    return mnt.removeSplitter()
+
+def build_rear_bridge():
+    """Modular SK01 upper cross-tie closing the rear structural box.
+    Top face leveled cleanly at Z=66.5 across beam, -Y arm, and rear shell bosses -> prints FLAT on +Z!
+    -Y arm shifted to X[-38.0, -35.5] to stay flush with shifted CutLoopMount and open the X[-35.4, -30.2]
+    internal vertical routing corridor for LinkFeed0/1."""
+    br = box(-38.0, 92.0, 61.5, 117.0, 4.0, 5.0)
+    br = br.fuse(box(-38.0, 73.5, 61.5, 2.5, 22.5, 5.0))
+    br = br.fuse(box(-43.2, 73.5, 59.0, 7.7, 3.0, 7.5))
+    br = br.cut(cyl_y(-40.7, 73.4, 61.5, 2.0, 3.5))
+
+    for x in (-32.0, 5.0):
+        br = br.fuse(box(x - 1.5, 92.0, 47.0, 3.0, 4.0, 19.5))
+        br = br.fuse(cyl_y(x, 92.0, 47.0, 2.45, 7.49))
+        br = br.cut(cyl_y(x, 94.0, 47.0, 1.25, 6.0))
+
+    # Local right-end boss (flat top Z=66.5) + M3 heat-set insert pocket mating with RightRail outer M3 bolt
+    br = br.fuse(box(73.0, 89.5, 60.5, 6.0, 6.5, 6.0))
+    br = br.cut(cyl_x(74.0, 92.5, 64.0, 2.0, 5.1))
+
+    for x in (20.0, 54.0):
+        br = br.fuse(box(x - 3.5, 91.0, 60.5, 7.0, 5.0, 6.0))
+        br = br.cut(cyl_y(x, 91.2, 63.5, 2.0, 5.0))
+
+    return br.removeSplitter()
+
+def build_power_jack_block():
+    """Reinforced modular J413 DC inlet mount. Prints FLAT on Y=103 rear face."""
+    blk = box(62.0, 101.0, 38.0, 23.0, 2.0, 16.0)
+    blk = blk.fuse(box(79.0, 96.0, 38.0, 8.0, 7.0, 38.0))
+    blk = blk.fuse(box(62.0, 96.0, 38.0, 3.2, 7.0, 16.0))
+    blk = blk.cut(cyl_y(71.0, 100.0, 46.0, 4.35, 4.0))
+    for z in (60.0, 72.0):
+        blk = blk.cut(cyl_y(83.0, 95.9, z, 1.7, 7.5))
+        blk = blk.cut(cyl_y(83.0, 100.0, z, 3.0, 3.2))
+    return blk.removeSplitter()
+
+def build_joint_bolts(splice_bolts):
+    """Complete modeled M3 SHCS fastener set (23x + 4x existing FrameM3x12 = 27x total)."""
+    bolts = list(splice_bolts)
+    # 3x LeftBayTray-to-LeftRail M3x8 (aligned with solid vertical posts)
+    for y in (-54.0, -4.0, 58.0):
+        bolts.append(m3_shcs_x(-95.0, y, 47.5, direction=+1, shank_len=8.0))
+    # 2x RightBayTray-to-RightRail M3x8
+    for y in (-49.5, 7.5):
+        bolts.append(m3_shcs_x(87.0, y, 54.75, direction=-1, shank_len=8.0))
+    # 2x PowerJackBlock-to-RightRail M3x8
+    for z in (60.0, 72.0):
+        bolts.append(m3_shcs_y(83.0, 103.0, z, direction=-1, shank_len=8.0))
+    # 2x CutLoopMount-to-LeftRail M3x6 (from rear face Y=73.5 forward into LeftRail rear rib Y[67.2, 70.0])
+    for z in (51.15, 70.0):
+        bolts.append(m3_shcs_y(-86.0, 76.0, z, direction=-1, shank_len=5.5))
+    # 1x CutLoopMount-to-RearBridge M3x6 (from front face Y=70 rearward into RearBridge Y=73.5)
+    bolts.append(m3_shcs_y(-40.7, 67.5, 61.5, direction=+1, shank_len=5.5))
+    # 1x RearBridge-to-RightRail M3x10 (from outer face X=87 inward into RearBridge X[74, 79])
+    bolts.append(m3_shcs_x(87.0, 92.5, 64.0, direction=-1, shank_len=10.0))
+    return Part.makeCompound(bolts)
+
+def make_wire_pipe(points, rad):
+    p = [V(*q) for q in points]
+    edges = []
+    last = p[0]
+    for a, b, c in zip(p, p[1:], p[2:]):
+        u = (a - b).normalize()
+        v = (c - b).normalize()
+        assert abs(u.dot(v)) < 1e-4, (a, b, c)
+        r = min(7.0 if rad > 1.0 else 4.0,
+                (b - a).Length * (0.93 if a == p[0] else 0.48),
+                (c - b).Length * 0.48)
+        i, j = b + r * u, b + r * v
+        edges.extend([Part.makeLine(last, i), Part.Arc(i, b + (u + v) * r * (1.0 - 2.0 ** -0.5), j).toShape()])
+        last = j
+    edges.append(Part.makeLine(last, p[-1]))
+    path = Part.Wire(edges)
+    s = path.makePipeShell([Part.Wire([Part.makeCircle(rad, p[0], p[1] - p[0])])], True, False)
+    assert s.isValid() and len(s.Solids) == 1
+    return s, path.Length
+
+def reposition_cutloop_and_reroute_wires(d):
+    """Rev 6+: Flip CutLoop 180 deg around Y (terminals point -Z at Z=45.30), shift -2.2 mm in X,
+    lower to Z[43.90, 89.90] (fully below the flat Z=91.6 top deck), and reroute all 6 CUT01 wires
+    100% internally (ZMax <= 89.5) so ZERO exterior wire hood/hump is needed.
+    Idempotent on already-flipped documents, and ALWAYS preserves/restores BP03 FuseEnvelope!"""
+    if d.CutLoop.Shape.BoundBox.ZMin > 45.0:
+        cl_rot = d.CutLoop.Shape.copy()
+        cl_rot.rotate(V(-68.0, 79.0, 70.65), V(0, 1, 0), 180.0)
+        dz = 43.90 - cl_rot.BoundBox.ZMin
+
+        for obj_name in ('CutLoop', 'F601', 'CutMounts'):
+            obj = d.getObject(obj_name)
+            if obj and not obj.Shape.isNull():
+                sh = obj.Shape.copy()
+                sh.rotate(V(-68.0, 79.0, 70.65), V(0, 1, 0), 180.0)
+                sh.translate(V(-2.2, 0.0, dz))
+                obj.Shape = sh
+
+    # Ensure BP03 FuseEnvelope (F1/F2) sits on Backplane's actual top PCB surface (works for 1 oz and 2 oz)
+    fe = d.getObject('FuseEnvelope')
+    if fe:
+        bp_pcb = next(so for so in d.Backplane.Shape.Solids if abs(so.BoundBox.XLength - 52.0) < 0.1 and abs(so.BoundBox.YLength - 55.0) < 0.1)
+        bp_top_z = bp_pcb.BoundBox.ZMax
+        fe.Shape = Part.makeCompound([
+            box(cx - 91.905, -56.075, bp_top_z, 7.81, 4.25, 6.0)
+            for cx in (19.8, 32.7)
+        ])
+
+    # 6 low-profile internal routes (ZMax <= 89.5, 0 collisions, exact terminal face alignment)
+    low_routes = [
+        ('LinkFeed0', 1.2, [
+            (-46.4, 50.0, 65.795), (-34.0, 50.0, 65.795), (-34.0, 85.2, 65.795),
+            (-34.0, 85.2, 42.6), (-34.0, 81.8, 42.6), (-48.20, 81.8, 42.6),
+            (-48.20, 84.795, 42.6), (-48.20, 84.795, 45.30),
+        ]),
+        ('LinkFeed1', 1.2, [
+            (-46.4, 45.0, 65.795), (-31.5, 45.0, 65.795), (-31.5, 45.0, 70.0),
+            (-31.5, 85.8, 70.0), (-31.5, 85.8, 42.6), (-31.5, 88.6, 42.6),
+            (-53.28, 88.6, 42.6), (-53.28, 84.795, 42.6), (-53.28, 84.795, 45.30),
+        ]),
+        ('LinkSupply0', 1.2, [
+            (-63.20, 84.795, 45.30), (-63.20, 84.795, 42.4), (-63.20, 78.8, 42.4),
+            (4.8, 78.8, 42.4), (4.8, 78.8, 85.0), (94.0, 78.8, 85.0),
+            (94.0, -19.0, 85.0), (94.0, -19.0, 65.795), (74.6, -19.0, 65.795),
+        ]),
+        ('LinkSupply1', 1.2, [
+            (-68.28, 84.795, 45.30), (-68.28, 84.795, 42.4), (-68.28, 75.8, 42.4),
+            (5.4, 75.8, 42.4), (5.4, 75.8, 87.6), (98.0, 75.8, 87.6),
+            (98.0, -13.92, 87.6), (98.0, -13.92, 65.795), (74.6, -13.92, 65.795),
+        ]),
+        ('LinkLoop0', 0.65, [
+            (-87.20, 84.795, 45.30), (-87.20, 84.795, 42.3), (-87.20, 73.4, 42.3),
+            (4.8, 73.4, 42.3), (4.8, 73.4, 84.0), (63.0, 73.4, 84.0),
+            (63.0, -50.5, 84.0), (63.0, -50.5, 71.0),
+        ]),
+        ('LinkLoop1', 0.65, [
+            (-92.28, 84.795, 45.30), (-92.28, 84.795, 42.3), (-92.28, 71.8, 42.3),
+            (5.2, 71.8, 42.3), (5.2, 71.8, 86.0), (65.54, 71.8, 86.0),
+            (65.54, -50.5, 86.0), (65.54, -50.5, 71.0),
+        ]),
+    ]
+
+    for obj_name, rad, pts in low_routes:
+        obj = d.getObject(obj_name)
+        assert obj is not None, obj_name
+        sh, length = make_wire_pipe(pts, rad)
+        obj.Shape = sh
+        obj.PathCorners = [V(*pt) for pt in pts]
+        obj.RouteLength = length
+        obj.JacketDiameter = 2.0 * rad
+        print(f'REROUTE {obj_name:12s} len={length:6.1f} Z[{sh.BoundBox.ZMin:5.1f},{sh.BoundBox.ZMax:5.1f}]', flush=True)
+
+def orient_flat(shape, face_axis):
+    s = shape.copy()
+    if face_axis == '-X':
+        s.rotate(V(), V(0, 1, 0), -90)
+    elif face_axis == '+X':
+        s.rotate(V(), V(0, 1, 0), 90)
+    elif face_axis == '-Y':
+        s.rotate(V(), V(1, 0, 0), 90)
+    elif face_axis == '+Y':
+        s.rotate(V(), V(1, 0, 0), -90)
+    elif face_axis == '+Z':
+        s.rotate(V(), V(1, 0, 0), 180)
+    b = s.BoundBox
+    s.translate(V(-b.XMin, -b.YMin, -b.ZMin))
+    return s
+
+def build():
+    d = A.openDocument(str(source))
+    reposition_cutloop_and_reroute_wires(d)
+
+    grp = d.getObject('ModularBase') or d.addObject('App::DocumentObjectGroup', 'ModularBase')
+    grp.Label = 'Modular Base • Bambu P1S Staged Print'
+
+    if d.getObject('Pan'):
+        orig_pan = d.Pan.Shape.copy()
+        for old in ('Pan', 'LeftFrame', 'RightFrame'):
+            if d.getObject(old):
+                d.removeObject(old)
+        plate_center, plate_left, plate_right, splice_l, splice_r, splice_bolts = build_modular_base_plates(orig_pan)
+    else:
+        plate_center = d.BasePlateCenter.Shape.copy()
+        plate_left   = d.BasePlateLeft.Shape.copy()
+        plate_right  = d.BasePlateRight.Shape.copy()
+        splice_l, splice_r, splice_bolts = build_splice_bars()
+        for old in ('BasePlateCenter', 'BasePlateLeft', 'BasePlateRight', 'BaseSpliceL', 'BaseSpliceR',
+                    'LeftRail', 'RightRail', 'RearBridge', 'LeftBayTray', 'RightBayTray',
+                    'CutLoopMount', 'PowerJackBlock', 'BaseJointM3'):
+            if d.getObject(old):
+                d.removeObject(old)
+
+    modules = [
+        # Stage 1A: Multi-Piece Interlocking Base Plate
+        ('BasePlateCenter', 'Stage 1A • Center Drive Base Plate (print flat on -Z)',     plate_center,            (0.20, 0.24, 0.30), '-Z', 'Stage1A'),
+        ('BasePlateLeft',   'Stage 1A • Left Wing Base Plate (print flat on -Z)',        plate_left,              (0.24, 0.30, 0.38), '-Z', 'Stage1A'),
+        ('BasePlateRight',  'Stage 1A • Right Wing Base Plate (print flat on -Z)',       plate_right,             (0.24, 0.30, 0.38), '-Z', 'Stage1A'),
+        ('BaseSpliceL',     'Stage 1A • Left Seam Splice Bar (print flat on -Z)',        splice_l,                (0.55, 0.58, 0.62), '-Z', 'Stage1A'),
+        ('BaseSpliceR',     'Stage 1A • Right Seam Splice Bar (print flat on -Z)',       splice_r,                (0.55, 0.58, 0.62), '-Z', 'Stage1A'),
+        # Stage 1B: Internal Mounting Structure (bolts to joined Base Plate)
+        ('LeftRail',        'Stage 1B • Left Chassis Rail (print flat on -X)',           build_left_rail(),       (0.26, 0.38, 0.52), '-X', 'Stage1B'),
+        ('RightRail',       'Stage 1B • Right Chassis Rail (print flat on +X)',          build_right_rail(),      (0.26, 0.38, 0.52), '+X', 'Stage1B'),
+        ('RearBridge',      'Stage 1B • SK01 Rear Cross-Tie (print flat on +Z)',         build_rear_bridge(),     (0.48, 0.38, 0.28), '+Z', 'Stage1B'),
+        # Stage 2: Modular Electrical Component Carriers (bolt to Stage 1B)
+        ('LeftBayTray',     'Stage 2 • BP03 + PowerBoard Sled (print flat on -Z)',       build_left_bay_tray(),   (0.32, 0.52, 0.42), '-Z', 'Stage2'),
+        ('RightBayTray',    'Stage 2 • RC03 Carrier Sled (print flat on -Z)',            build_right_bay_tray(),  (0.32, 0.52, 0.42), '-Z', 'Stage2'),
+        ('CutLoopMount',    'Stage 2 • CUT01 Isolation Carrier (print flat on -Y)',      build_cut_loop_mount(),  (0.52, 0.40, 0.26), '-Y', 'Stage2'),
+        ('PowerJackBlock',  'Stage 2 • J413 Inlet Block (print flat on +Y)',             build_power_jack_block(),(0.58, 0.32, 0.26), '+Y', 'Stage2'),
+    ]
+
+    for name, label, shape, color, bed_axis, stage in modules:
+        assert shape.isValid() and len(shape.Solids) == 1, (name, shape.isValid(), len(shape.Solids))
+        o = d.addObject('Part::Feature', name)
+        o.Label = label
+        o.Shape = shape
+        if A.GuiUp:
+            o.ViewObject.ShapeColor = color
+            o.ViewObject.LineWidth = 1
+        grp.addObject(o)
+
+    bolts_obj = d.addObject('Part::Feature', 'BaseJointM3')
+    bolts_obj.Label = 'Modular Base • M3 SHCS Joint Bolts (27x)'
+    bolts_obj.Shape = build_joint_bolts(splice_bolts)
+    if A.GuiUp:
+        bolts_obj.ViewObject.ShapeColor = (0.76, 0.78, 0.80)
+    grp.addObject(bolts_obj)
+
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+
+    # Reopen and verify zero interference + exact seating + P1S plate fit
+    d = A.openDocument(str(target))
+    mod_names = [m[0] for m in modules] + ['BaseJointM3', 'CutLoop', 'F601', 'CutMounts', 'FuseEnvelope',
+                                           'LinkFeed0', 'LinkFeed1', 'LinkSupply0', 'LinkSupply1',
+                                           'LinkLoop0', 'LinkLoop1']
+    errors = []
+
+    for name in mod_names:
+        s = d.getObject(name).Shape
+        b = s.BoundBox
+        print(f'PART {name:16s} solids={len(s.Solids):2d} valid={s.isValid()} vol={s.Volume:8.1f} '
+              f'X[{b.XMin:6.1f},{b.XMax:6.1f}] Y[{b.YMin:6.1f},{b.YMax:6.1f}] Z[{b.ZMin:6.1f},{b.ZMax:6.1f}]', flush=True)
+        for o in d.Objects:
+            if o.Name == name or o.TypeId != 'Part::Feature' or not o.Visibility or o.Shape.isNull():
+                continue
+            if not s.BoundBox.intersect(o.Shape.BoundBox):
+                continue
+            hit = s.common(o.Shape)
+            if hit.Volume > 0.0005:
+                print(f'HIT {name} <-> {o.Name} vol={hit.Volume:.4f} bbox={hit.BoundBox}', flush=True)
+                errors.append((name, o.Name, round(hit.Volume, 4)))
+
+    # Note: BasePlateLeft/Right have intentional 0.15 mm printable dovetail fit clearance to BasePlateCenter!
+    seats = [
+        ('BaseSpliceL', 'BasePlateCenter'),
+        ('BaseSpliceL', 'BasePlateLeft'),
+        ('BaseSpliceR', 'BasePlateCenter'),
+        ('BaseSpliceR', 'BasePlateRight'),
+        ('LeftRail', 'BasePlateLeft'),
+        ('RightRail', 'BasePlateRight'),
+        ('LeftBayTray', 'LeftRail'),
+        ('RightBayTray', 'RightRail'),
+        ('CutLoopMount', 'LeftRail'),
+        ('RearBridge', 'RightRail'),
+        ('PowerJackBlock', 'RightRail'),
+        ('Backplane', 'LeftBayTray'),
+        ('FuseEnvelope', 'Backplane'),
+        ('RoboticsCarrier', 'RightBayTray'),
+        ('CutLoop', 'CutLoopMount'),
+        ('Socket', 'RearBridge'),
+        ('Socket', 'BasePlateCenter'),
+        ('PowerJack', 'PowerJackBlock'),
+    ]
+    for a, b_name in seats:
+        gap = d.getObject(a).Shape.distToShape(d.getObject(b_name).Shape)[0]
+        print(f'SEAT {a:16s} <-> {b_name:16s} gap={gap:.5f} mm', flush=True)
+        if gap > 0.005:
+            errors.append(('SEAT', a, b_name, round(gap, 4)))
+
+    for wing in ('BasePlateLeft', 'BasePlateRight'):
+        gap = d.getObject(wing).Shape.distToShape(d.getObject('BasePlateCenter').Shape)[0]
+        print(f'DOVETAIL_FIT {wing:14s} <-> BasePlateCenter gap={gap:.4f} mm (target 0.10-0.16 mm)', flush=True)
+        if not (0.08 <= gap <= 0.20):
+            errors.append(('DOVETAIL_FIT', wing, round(gap, 4)))
+
+    stl_dir = out / 'p1s_plates'
+    stl_dir.mkdir(parents=True, exist_ok=True)
+    for name, _, _, _, bed_axis, stage in modules:
+        flat = orient_flat(d.getObject(name).Shape, bed_axis)
+        fb = flat.BoundBox
+        assert fb.XLength <= 250.0 and fb.YLength <= 250.0 and fb.ZLength <= 250.0, (name, fb)
+        print(f'P1S_FLAT {stage:7s} {name:16s} bed={bed_axis:2s} size={fb.XLength:6.1f} x {fb.YLength:6.1f} x {fb.ZLength:5.1f} mm', flush=True)
+        flat.exportStep(str(stl_dir / f'{stage}_{name}.step'))
+        mesh = MeshPart.meshFromShape(Shape=flat, LinearDeflection=0.05, AngularDeflection=0.2, Relative=False)
+        mesh.write(str(stl_dir / f'{stage}_{name}.stl'))
+
+    assert not errors, errors
+    print('PASS modular base rev2', target, flush=True)
+
+try:
+    with (out / 'modular-base.log').open('w') as report, contextlib.redirect_stdout(report):
+        build()
+except BaseException:
+    with (out / 'modular-base.log').open('a') as report:
+        traceback.print_exc(file=report)
+    if A.GuiUp:
+        os._exit(1)
+    raise
+if A.GuiUp:
+    os._exit(0)

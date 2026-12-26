@@ -1,0 +1,68 @@
+[package]
+name = "domino"
+version = "0.7.0"
+edition = "2021"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rmp-serde = "1.3"
+
+[profile.release]
+strip = true
+opt-level = "s"
+
+[[bin]]
+name = "domino"
+path = "platform/core/main.rs"
+
+[[bin]]
+name = "domino-app"
+path = "platform/application-manager/main.rs"
+
+[[bin]]
+name = "domino-light"
+path = "companion/perception/domino-light.rs"
+
+[[bin]]
+name = "domino-desktop"
+path = "desktop/backend/main.rs"
+
+[[bin]]
+name = "domino-sim"
+path = "simulation/main.rs"
+
+[lib]
+name = "domino_sdk"
+path = "sdk/rust/lib.rs"
+
+[[bin]]
+name="domino-devices"
+path="platform/services/devices.rs"
+
+[[bin]]
+name = "domino-sizing"
+path = "electronics/sizing.rs"
+
+[[bin]]
+name = "domino-driver"
+path = "system/device-manager/driver.rs"
+
+[[bin]]
+name = "domino-standalone"
+path = "system/standalone/main.rs"
+
+[[bin]]
+name = "domino-workbench"
+path = "system/workbench/main.rs"
+
+[[bin]]
+name = "domino-link"
+path = "platform/communication/control-link.rs"
+
+[dependencies.libc]
+version = "0.2"
+
+[[bin]]
+name = "domino-ambient"
+path = "firmware/boards/uno-q/ambient.rs"

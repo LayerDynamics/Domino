@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340">
+<rect width="800" height="340" fill="#17272d"/>
+<g font-family="monospace" fill="#eae6d8" text-anchor="middle">
+<text x="400" y="24">DOMINO / SIDE STUDY 01  ·  mm  ·  front →</text>
+<g transform="translate(95 280)">
+<path d="M-63.0 0 V-96 H-46 v14 h92 v-14 H63.0 V0Z" fill="#b3b9af"/>
+<path d="M0 -82 L0 -131" stroke="#de8746" stroke-width="16"/>
+<g transform="translate(0 -131) rotate(0)">
+<rect x="-43.0" y="-47.0" width="86" height="94" rx="10"/>
+<path d="M39.0 -32 v64" stroke="#327564" stroke-width="7"/>
+<circle r="4" fill="#de8746"/></g>
+<text y="23">Sleep / 178</text><text y="43" font-size="12">gap -12.0</text></g>
+<g transform="translate(295 280)">
+<path d="M-63.0 0 V-96 H-46 v14 h92 v-14 H63.0 V0Z" fill="#b3b9af"/>
+<path d="M0 -82 L0 -160" stroke="#de8746" stroke-width="16"/>
+<g transform="translate(0 -160) rotate(0)">
+<rect x="-43.0" y="-47.0" width="86" height="94" rx="10"/>
+<path d="M39.0 -32 v64" stroke="#327564" stroke-width="7"/>
+<circle r="4" fill="#de8746"/></g>
+<text y="23">Idle / 207</text><text y="43" font-size="12">gap +17.0</text></g>
+<g transform="translate(495 280)">
+<path d="M-63.0 0 V-96 H-46 v14 h92 v-14 H63.0 V0Z" fill="#b3b9af"/>
+<path d="M0 -82 L18 -177" stroke="#de8746" stroke-width="16"/>
+<g transform="translate(18 -177) rotate(-15)">
+<rect x="-43.0" y="-47.0" width="86" height="94" rx="10"/>
+<path d="M39.0 -32 v64" stroke="#327564" stroke-width="7"/>
+<circle r="4" fill="#de8746"/></g>
+<text y="23">Attend / 234</text><text y="43" font-size="12">gap +24.5</text></g>
+<g transform="translate(695 280)">
+<path d="M-63.0 0 V-96 H-46 v14 h92 v-14 H63.0 V0Z" fill="#b3b9af"/>
+<path d="M0 -82 L0 -190" stroke="#de8746" stroke-width="16"/>
+<g transform="translate(0 -190) rotate(0)">
+<rect x="-43.0" y="-47.0" width="86" height="94" rx="10"/>
+<path d="M39.0 -32 v64" stroke="#327564" stroke-width="7"/>
+<circle r="4" fill="#de8746"/></g>
+<text y="23">Stretch / 237</text><text y="43" font-size="12">gap +47.0</text></g>
+</g></svg>

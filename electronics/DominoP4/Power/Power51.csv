@@ -1,0 +1,13 @@
+from,to,function
+J502.1,U802.5,protected positive via rated distribution
+U802.6,J414.1,control and audio regulator
+J502.1,K701.COM,protected motor feed via rated distribution
+K701.NO,U702.5,switched motor feed
+U702.6,U701.VIN,motorvin
+J502.2,U701.PGND,full current via return distribution
+U701.VOUT,J101.2,local regulated motor positive
+U701.PGND,J101.1,full rated motor return
+RC.J10.2,K701.A1,coil positive
+RC.J10.1,K701.A2,coil return
+K701.A1,D701.K,flyback cathode
+K701.A2,D701.A,flyback anode

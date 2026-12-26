@@ -1,0 +1,59 @@
+"""Apply SC1130 Rev 1 interface study to the J1 revision in a new file."""
+import FreeCAD as A,Part,os,math
+from pathlib import Path
+out=Path(os.environ['P4_DEST'])
+assert not out.exists()
+d=A.openDocument(os.environ['P4_SOURCE'])
+assert d.J1SFW and not d.getObject('CSIEnds')
+p=d.CSIFlexLoop.Shape.Solids
+V=A.Vector
+X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
+B=Part.makeBox
+g=d.addObject('App::DocumentObjectGroup','CSIEnds')
+g.Label='SC1130 Rev 1 | interface study | verify stock'
+def add(name,shape,source):
+ o=d.addObject('Part::Feature',name)
+ o.Shape=shape
+ o.addProperty('App::PropertyString','DimensionBasis').DimensionBasis=source
+ g.addObject(o)
+def ends(name,n,x,pitch,w,length,strip,source):
+ def layer(a,width,l,h,t):
+  if n==15:return B(width,t,l,V(a,-54.409+h,190.888-l))
+  return B(width,l,t,V(a,-64.434993-l,20.63+h))
+ a=x-(n-1)*pitch/2
+ pads=Part.makeCompound([layer(a+i*pitch-w/2,w,strip,0,.027) for i in range(n)])
+ add(name+'Pads',pads,source)
+ width=16 if n==15 else 11.5
+ add(name+'Support',layer(x-width/2,width,length,.2,.109),source+' | effective backing, adhesive included')
+ base=layer(x-width/2,width,length,0,.2)
+ add(name+'Tail',base.cut(pads),source+' | recesses for conductors')
+ends('J1',15,80,1,.7,6.3,5,'RP-008146 standard camera reference, verify SC1130')
+a=p[0].optimalBoundingBox(False).Center.x
+ends('B3',22,a,.5,.3,5.5,4.4,'RP-008145 mini display mechanical analogy only, unconfirmed')
+# Blend to the existing route at the end of each backing.
+def loft(a,b):
+ def wire(pts):return Part.makePolygon(pts+pts[:1])
+ return Part.makeLoft([wire(a),wire(b)],True,True)
+def rect(x,y,z,w):return [V(x+i*w/2,y,z+j) for i,j in [(-1,0),(1,0),(1,.2),(-1,.2)]]
+p[0]=loft(rect(a,-73.3,20.69,11.45),rect(a,-69.934993,20.63,11.5))
+r=3.0
+q=V(80,-54.309+r,181)
+p[25]=B(16,-34-q.y,.2,V(72,q.y,180.9))
+p[26]=Part.Face(Part.makePolygon([V(x,q.y,z) for x,z in [(72,180.9),(88,180.9),(88,181.1),(72,181.1),(72,180.9)]])).revolve(q+Z*r,-X,90)
+p[27]=B(16,.2,184.588-181-r,V(72,-54.409,181+r))
+def length():
+ return sum(o.Volume for o in p[3:])/3.2+p[1].Volume/2.29+p[2].Volume/2.745+math.hypot(3.365007,.06)+11.8
+delta=(length()-500)/2
+b=p[7].optimalBoundingBox(False)
+p[7]=B(b.XLength-delta,.2,16,V(b.XMin,b.YMin,b.ZMin))
+p[6].translate(-X*delta)
+p[5]=p[5].cut(B(10,4,20,V(-20-delta,-78,43)))
+d.CSIFlexLoop.Shape=Part.makeCompound(p)
+d.CSIFlexLoop.Label='CSI route | terminals under CSIEnds'
+d.recompute()
+print('LENGTH',length(),delta,flush=True)
+for k,s in [('J1',d.J1SFW.Shape),('B3',d.ASX00083.Shape.Solids[121])]:
+ for t in ('Pads','Support','Tail'):
+  c=s.common(d.getObject(k+t).Shape)
+  print('FIT',k,t,len(c.Solids),c.Volume,c.BoundBox,flush=True)
+d.saveAs(str(out))

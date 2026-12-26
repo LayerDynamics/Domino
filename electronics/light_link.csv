@@ -1,0 +1,5 @@
+UNO_Q_QWIIC1,net,STM32,Adafruit_4162,custom_motion_candidate
+1,GND,ground,GND,ground
+2,3V3,3V3 supply,VIN,regulated 3V3
+3,SDA,PD13 I2C4_SDA,SDA,GP20 I2C0_SDA
+4,SCL,PD12 I2C4_SCL,SCL,GP21 I2C0_SCL

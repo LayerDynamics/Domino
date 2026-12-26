@@ -1,0 +1,39 @@
+"""Run from project root. P4_SOURCE, P4_DEST and SFW_STEP are absolute paths. Never overwrite input."""
+import FreeCAD as A,Part,os,math,hashlib
+from pathlib import Path
+src,out,asset=[Path(os.environ[k]) for k in ('P4_SOURCE','P4_DEST','SFW_STEP')]
+assert not out.exists() and src.is_file()
+digest=hashlib.sha256(asset.read_bytes()).hexdigest()
+assert digest=='9b4be06b50e70085899fa39d60934c8f3efc6262de0780635a9c0d57bc06444a'
+d=A.openDocument(str(src))
+assert not d.getObject('J1SFW') and len(d.Camera.Shape.Solids)==4
+V=A.Vector
+X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
+pcb,lens,old,body=d.Camera.Shape.Solids
+assert abs(old.BoundBox.XLength-20.9)<.001
+socket=Part.read(str(asset))
+socket.Placement=A.Placement(V(97.3,-55.5+4.18125,187.538+1.48125),A.Rotation(-X,Z,Y,'XYZ'))
+j=d.addObject('Part::Feature','J1SFW')
+j.Label='J1 | Amphenol SFW15R-1STE1LF | LCSC C3168538'
+j.Shape=socket
+j.addProperty('App::PropertyString','SourceSHA256').SourceSHA256=digest
+j.addProperty('App::PropertyString','ModelURL').ModelURL='https://modules.easyeda.com/qAxj6KHrDKw4blvCG8QJPs7Y/327c78832c5949d2af740fb8db7a1710'
+j.addProperty('App::PropertyString','SeatNote').SeatNote='PCB edge datum assumed. Rigid contacts intersect flex. Latch operation unverified.'
+for group in d.Camera.InList:
+ if group.TypeId=='App::DocumentObjectGroup':group.addObject(j)
+d.Camera.Shape=Part.makeCompound([pcb,lens,body])
+d.Camera.J1Reference=j.Label
+# Keep previous 500 mm development. Compensate 0.05 mm lateral and 0.05 mm axial change.
+r=4-.1/(2-math.pi/2)
+parts=d.CSIFlexLoop.Shape.Solids[:-3]
+q=V(80,-54.2+r,181)
+parts.append(Part.makeBox(16,-34-q.y,.2,V(72,q.y,180.9)))
+axis=q+Z*r
+parts.append(Part.Face(Part.makePolygon([V(x,q.y,z) for x,z in [(72,180.9),(88,180.9),(88,181.1),(72,181.1),(72,180.9)]])).revolve(axis,-X,90))
+parts.append(Part.makeBox(16,.2,190.488-181-r,V(72,-54.3,181+r)))
+for a,b in zip(parts[-4:],parts[-3:]):assert a.distToShape(b)[0]<.0001
+d.CSIFlexLoop.Shape=Part.makeCompound(parts)
+d.recompute()
+print('SEAT',socket.optimalBoundingBox(False),socket.distToShape(pcb)[0],socket.common(pcb).Volume,parts[-2].optimalBoundingBox(False),flush=True)
+d.saveAs(str(out))
+print('SAVED',out,flush=True)

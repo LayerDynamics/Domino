@@ -1,0 +1,9 @@
+a,b,conductor
+J14.1,F1.1,regulated positive to audio fuse
+J14.1,F2.1,regulated positive to actuator fuse
+F1.2,J15.1,fused audio output
+J15.1,J13.1,neck audio positive
+J14.2,J15.2,audio return branch
+J15.2,J13.2,neck audio return
+F2.2,J16.1,fused actuator output
+J14.2,J16.2,actuator return branch

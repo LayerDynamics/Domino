@@ -1,0 +1,10 @@
+from,to,function
+J412.1,CUT.J601.1,full motor current return to J504.2 via J411.2
+J412.2,CUT.J601.2,fused positive from J504.1 via J411.1
+CUT.J602.1,RC.J9.1,full motor current return
+CUT.J602.2,RC.J9.2,interlocked 5 V
+RC.J10.1,J101.1,full motor current return
+RC.J10.2,J101.2,relay switched positive
+RC.J8.2,J105.2,TTL DATA ONLY adjacent to RC.J10.1 return - both pin 1 cavities empty
+RC.J7.1,CUT.J603.1,3.3 V dry contact feed
+CUT.J603.2,RC.J7.2,healthy closed energized loop return

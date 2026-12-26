@@ -1,0 +1,42 @@
+"""Check installed power hardware in both saved P4 variants without modifying either."""
+import FreeCAD as App, os
+reference={}
+for variant in ('wired','inlet','input-pair','amplifier','vision-j1'):
+    doc=App.openDocument(os.path.abspath('mechanical/domino-p4-'+variant+'.FCStd'))
+    try:
+        boards=[n for n in ('PowerBoard','TorsoBoard','HeadBoard') if doc.getObject(n)]
+        leads=[o for o in doc.Objects if hasattr(o,'RouteLength')]
+        print(doc.FileName,'boards=',boards,'routed_objects=',[o.Name for o in leads],flush=True)
+        if not doc.getObject('PowerBoard'):
+            print('power connector J501-J505 absent from',variant,flush=True)
+            continue
+        for lead in leads:
+            faces=[f for f in lead.Shape.Faces if type(f.Surface).__name__=='Plane']
+            if len(faces)==2:
+                print(lead.Name,*(f.CenterOfMass for f in faces),flush=True)
+        if variant in ('amplifier','vision-j1'):
+            assert len(leads)==10
+            names=set(boards+[o.Name for o in leads]+['PowerJack','D24V90F5','PHR2'])
+            names.update(prefix+str(i) for i in (1,2) for prefix in
+                         ('MKCore','PHCore','PHContact','BareEnd','LugFillet'))
+            for name in names:
+                shape=doc.getObject(name).Shape
+                # Preserve solid placement and surface boundaries across revisions.
+                signature=[(s.Volume,s.CenterOfMass,[(f.Area,f.CenterOfMass) for f in s.Faces])
+                           for s in shape.Solids]
+                assert signature,name
+                if variant=='amplifier':
+                    reference[name]=signature
+                    continue
+                expected=reference[name]
+                assert len(expected)==len(signature),name
+                for (v,p,faces),(w,q,other) in zip(expected,signature):
+                    assert abs(v-w)<.001 and (p-q).Length<.001 and len(faces)==len(other),name
+                    assert all(abs(a-b)<.001 and (x-y).Length<.001
+                               for (a,x),(b,y) in zip(faces,other)),name
+            if variant=='vision-j1':
+                assert names==set(reference)
+                print('power connector vision-j1 leads_checked=10 objects_compared=',len(names),flush=True)
+    finally:
+        App.closeDocument(doc.Name)
+print('DONE power variant inspection',flush=True)

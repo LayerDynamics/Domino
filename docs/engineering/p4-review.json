@@ -1,0 +1,428 @@
+{
+  "inventories": {
+    "electronics/assembly.csv": {
+      "reference": "Ref",
+      "selection": "Part or holder from schematic or P4 BOM",
+      "sha256": "fbd470083f3f778564b096baf7bb687146409109e9832a69d0272e5b33f920c5"
+    },
+    "electronics/DominoP4/Head/OptionA/HeadAKeyed.csv": {
+      "reference": "Refs",
+      "selection": "Value",
+      "sha256": "16718d4a557a6054767a7ffa470a4557c09b14e0a7a075c053833f5e43c78911",
+      "board": "HeadAKeyed"
+    },
+    "electronics/DominoP4/Power/Motor51/Motor51.csv": {
+      "reference": "Refs",
+      "selection": "Value",
+      "sha256": "cae80d10a3258fa728045bb9d7384de1da27219ae9ee6ba7c3c6e532a0777485",
+      "board": "Motor51"
+    },
+    "electronics/DominoP4/Power/Startup51/Startup51.csv": {
+      "reference": "Refs",
+      "selection": "Value",
+      "sha256": "80cdc7d1f5526e38b5973805e84c2c3e5e25a32dfb12f77505ce49a9837c00e1",
+      "board": "Startup51"
+    },
+    "electronics/DominoP4/Power/Panel51/circuit.csv": {
+      "board": "Panel51",
+      "reference": "ref",
+      "selection": "part",
+      "sha256": "fb94208f60d5d0bd58e3c6a693425046a5d203e8fb1d33ef77606688227dfaec"
+    },
+    "electronics/DominoP4/Head/OptionA/CT155.csv": {
+      "board": "CT155",
+      "reference": "Reference",
+      "selection": "Value",
+      "sha256": "dae11a708bef1a8f68038f9e0464e87243968282ef98bbf9d4e5ffb51b268649"
+    }
+  },
+  "boards": {
+    "Backplane": {
+      "function": "Mandatory distribution and signal routing",
+      "existing": "UNO and Control shared headers",
+      "commercial": "Fused distribution module",
+      "stock_cable": "IDC20 and isolated power leads",
+      "sha256": "4e6927b017c71ae63f4b4f6e332cc2f77ad04899676b2f3173d2d52d8b4f8eea",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "Module": {
+      "function": "Standalone dual-controller computing",
+      "existing": "UNO Q onboard MCU",
+      "commercial": "Independent development boards",
+      "stock_cable": "USB and jumper leads",
+      "sha256": "eca6b4adbd77739a6a029483eb6069ea6c9ab3c571a0d33f607ef3b3ad72ed33",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "Socket": {
+      "function": "Removable Control interface",
+      "existing": "Control edge contacts",
+      "commercial": "Standard breakout sockets",
+      "stock_cable": "Direct breadboard headers",
+      "sha256": "4d6c647394411d0bdb0577bc3fe961b78810814678b127e0099f0113220e32c2",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "FrontPanel": {
+      "function": "Two tactile controls and clickable rotary",
+      "existing": "Control GPIO",
+      "commercial": "I2C expander module",
+      "stock_cable": "Keyed I2C lead",
+      "sha256": "d54c6acde244ccb4a0a37bfa844ffb42a1e2457d72c3be63a68d4666e032fd2e",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "CutLoop": {
+      "function": "Independent physical stop",
+      "existing": "Control drive inhibit",
+      "commercial": "Rated safety relay",
+      "stock_cable": "Direct safety switch cable",
+      "sha256": "08af48c7e6f6bc973271d22029550c1da373ac746ba6b5230bebc678ffbc597f",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "Power": {
+      "function": "Regulated protected distribution",
+      "existing": "Existing backplane rails",
+      "commercial": "Commercial DC converter",
+      "stock_cable": "Separate power leads",
+      "sha256": "7938765d2d2d572f6b83e03020e7a96568d341a56d0b69454ba4091dede084e5",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "Torso": {
+      "function": "Torso interconnect",
+      "existing": "Backplane ports",
+      "commercial": "Connector breakout",
+      "stock_cable": "Direct stock harness",
+      "sha256": "e833eac0b229ee19d2ff7350243f738675a48c98c0824a008ef6318d78ba831b",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "RoboticsCarrier": {
+      "function": "Servo distribution and fault handling",
+      "existing": "Control module GPIO",
+      "commercial": "Commercial smart servo interface",
+      "stock_cable": "Stock actuator leads",
+      "sha256": "9c709d4b1075d6bd893d2f31ab8e6e13580053e929d549914188f371fde0e771",
+      "decision": "review required",
+      "basis": {
+        "source": "docs/engineering/33-p4-wiring.md",
+        "sha256": "c0ce5c14e33883dfbd482d35753bda2270215d231b683f5a0a15b23217631bdf"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": null,
+        "availability": null,
+        "components": null
+      }
+    },
+    "HeadAKeyed": {
+      "function": "Keyed audio, VIN pass-through and differential monitoring of J206 and J51",
+      "existing": "UNO Q A0 and A1, IOREF output and ground. Media Carrier MI2S0.",
+      "commercial": "Commercial digital audio breakout",
+      "stock_cable": "SH2 sense pair and SH4 analog fanout require fit and polarity verification. JMISC and VIN remain unqualified.",
+      "sha256": "2efb2e4e57fd0869b7d3fe8f955a4121125180bae8d71749df389c764ed084f9",
+      "decision": "review required",
+      "basis": {
+        "source": "electronics/DominoP4/Head/OptionA/README.md",
+        "sha256": "e60f92cd9f2d3e9210f45f38ce8471e254baddc1315cf71abc15f621cb042de8"
+      },
+      "gap": null,
+      "minimum": null,
+      "justification": null,
+      "reviewer": null,
+      "comparison": {
+        "cost": null,
+        "power": null,
+        "volume": null,
+        "assembly": null,
+        "service": "Disconnect the analog fanout separately from Qwiic. Verify 3.3 V IOREF output and pin order before connection.",
+        "availability": null,
+        "components": "Two INA500C, four resistors, four capacitors, two SH connectors and two bare test pads added."
+      }
+    },
+    "Motor51": {
+      "proposal": false,
+      "function": "Motor supply with PG gating, damped capacitor charging and independent overvoltage disconnect",
+      "existing": "RC03 J10 direct switched 5 V",
+      "commercial": "Fixed 5 V regulator with four percent tolerance",
+      "stock_cable": "Retain screw clamp wiring with dedicated rated returns. Verify terminations and temperature.",
+      "decision": "custom justified",
+      "basis": {
+        "source": "electronics/DominoP4/Power/Power54.md",
+        "sha256": "db1a9ead364db8a2b9c23c17bce6e2233274c2534eb28936650fda3bb4e880a4"
+      },
+      "gap": "4.275 V in aged-contact test",
+      "minimum": "Local regulator, command relay, isolated inhibit and protected input",
+      "justification": "Even 4.8 V unloaded misses the project floor. Locating regulation after relay avoids carrying full stall current on J10.",
+      "reviewer": "Integration self-review, electrical qualification pending",
+      "comparison": {
+        "cost": "Adds an inductor, a flyback diode and eight capacitors to B. No installed quote.",
+        "power": "4.41 A model includes switch, winding, 12 mΩ board allowance and 24 mΩ external loop. Verify all losses hot.",
+        "volume": "48 x 32 mm board with local blind relief in the internal floor. Verify production heights and web strength.",
+        "assembly": "Two separate feed conductors and return, mechanical retention and polarity checks required.",
+        "service": "Replaceable module, preserve service gauges and rear withdrawal.",
+        "availability": "Commercial IC families selected. Confirm stock, exact packages and terminations prior to release.",
+        "components": "Relay, isolated inhibit, input eFuse, local converter, output eFuse and sense clamp"
+      },
+      "sha256": "f3d96d98043c1835bafcd0e511b9d42bc8f6550614396fa137b0aac5dbec1f88"
+    },
+    "Startup51": {
+      "proposal": false,
+      "function": "Independent head and audio input protection and startup gating",
+      "existing": "DC split, three independent fused pairs FT, FM and FH",
+      "commercial": "Common input inrush limiter or NTC",
+      "stock_cable": "Retain screw clamp wiring with dedicated rated returns. Verify terminations and temperature.",
+      "decision": "custom justified",
+      "basis": {
+        "source": "electronics/DominoP4/Power/Power51.md",
+        "sha256": "f30aa40973e1b4e5b1a0d00f9d5a2f2760c25a196f34d2663ae8ad09a985c0c0"
+      },
+      "gap": "No independent delay for downstream loads on the existing split",
+      "minimum": "Two switched channels with controlled slew and gated demand",
+      "justification": "A common limiter cannot stage distinct loads. A hot NTC permits immediate restart surges.",
+      "reviewer": "Integration self-review, electrical qualification pending",
+      "comparison": {
+        "cost": "Adds two protection paths plus gating vs single limiter. No installed quote.",
+        "power": "45 mOhm per switch assumed. 3.23 A head path dissipates 0.47 W before additional gating losses.",
+        "volume": "32 x 24 x 12 mm target vs one common inline limiter",
+        "assembly": "Two separate feed conductors and return, mechanical retention and polarity checks required.",
+        "service": "Replaceable module, preserve service gauges and rear withdrawal.",
+        "availability": "Commercial IC families selected. Confirm stock, exact packages and terminations prior to release.",
+        "components": "Two eFuses, delayed switches and passives vs one common limiter"
+      },
+      "sha256": "cdff4bcae165deecabc0d83e36988602cb830c89c99cf002e34f0f414fdebeb2"
+    },
+    "Panel51": {
+      "proposal": false,
+      "function": "Protected 5 V for the DSI display",
+      "existing": "JSPI1 drops to 4.61–4.65 V in the modeled load case",
+      "commercial": "Pololu 2858 and 5267 modules",
+      "stock_cable": "Supplied 110 mm lead, bonded J52 polarizer and J51 screw clamp",
+      "decision": "custom justified",
+      "basis": {
+        "source": "electronics/DominoP4/Power/Panel51/README.md",
+        "sha256": "9cdca264c7fa63699e78519b277ab7867d4db04abef04c21b0177c8262cd3c9b"
+      },
+      "gap": "The existing path falls below 4.75 V. The 2858 low limit leaves 50 mV for protection and cable loss.",
+      "minimum": "5267 module, fusing, current limiting, isolation and polarized mating",
+      "justification": "A local carrier retains the regulated module and adds branch protection and serviceable connections.",
+      "reviewer": "Design self-review, hardware qualification open",
+      "comparison": {
+        "cost": "Regulator estimate $6.95 plus board, protection, connectors and assembly. No installed quote.",
+        "power": "2.5 W typical LCD. Check startup and hot loop at full load.",
+        "volume": "30 × 24 mm board, 21.68 mm fitted depth before plug withdrawal.",
+        "components": "19 populated items including two 100 kΩ input resistors and J53, plus two test pads and two mounting holes.",
+        "service": "Disconnect J53 sense pair and display MX1.25. Retain polarized J52 end.",
+        "assembly": "Dual-face placement, two M2 posts and bonded key after polarity verification.",
+        "availability": "5267 lead time and passive order codes require purchasing confirmation."
+      },
+      "sha256": "c468f65f7b77a5763f34ecd114b7bc715cb22af97dc85bc67800ec92bd7e9fdf"
+    },
+    "CT155": {
+      "proposal": false,
+      "function": "Differential DC current reading on UNO Q VIN",
+      "existing": "J208 full, UNO Q A2 and A3 available in design. Media Carrier has no documented VIN current output.",
+      "commercial": "LEM HO 6-P/SP33 isolated aperture transducer versus series shunt modules",
+      "stock_cable": "J155 JST SH5 SHR-05V-S keyed separately from J208 SH4. J207 XHP-2 to JANALOG. Exact terminated harness remains on hold.",
+      "basis": {
+        "source": "electronics/DominoP4/Power/HeadFeed/uno-vin.md",
+        "sha256": "bfe9f5c9e6c58ef2d7cf7b246ae314382382e765383e26967d9a68e3ebcafbe3"
+      },
+      "gap": "No attachment points for the through-hole transducer and local bypass on the occupied HeadAKeyed layout. A shunt introduces additional voltage loss.",
+      "minimum": "Transducer retention and contacts, three capacitors, signal termination and mechanical support",
+      "justification": "Use a passive carrier for the commercial sensor. Preserve the protected path, both differential voltage channels and existing header.",
+      "decision": "custom justified",
+      "reviewer": "Integration owner self-review, pending independent CAD review",
+      "comparison": {
+        "cost": "Additional PCB, sensor, three passives, harness and support. No installed quote.",
+        "power": "82.5 mW at 3.3 V and 25 mA, budget 150 mW at converter output.",
+        "volume": "32 x 18.5 mm PCB, 20.9 mm body plus board, tails and cable access.",
+        "components": "One stock sensor and three bypass or filter capacitors plus termination.",
+        "service": "One positive pass only. Detach terminated lead before removing carrier. Check slack and plug clearance.",
+        "assembly": "Through-hole body retained on board, filtered analog pair to existing ADC.",
+        "availability": "Vendor drawing available. Stock, cable, thermal and mount qualification open."
+      },
+      "sha256": "33ba4be0a1a547accba32bdcf3a0b39b6a095991a2f928e511ee1371bae75b6d"
+    }
+  },
+  "interfaces": {
+    "B46": {
+      "source": "mechanical/p4-dsi-cassette.md",
+      "sha256": "7d46f5ec0e1ea69f48dc94592da94faebe778e56ce7647455728266122f25234",
+      "boards": [
+        "Panel51"
+      ],
+      "selection": "Waveshare 22 pin opposite-contact 200 mm ribbon",
+      "next": "Measure stiffeners and compare supplier bend limit with R2.342 mm and latch preload"
+    },
+    "DSI": {
+      "source": "mechanical/p4-dsi-cassette.md",
+      "sha256": "7d46f5ec0e1ea69f48dc94592da94faebe778e56ce7647455728266122f25234",
+      "boards": [
+        "Panel51"
+      ],
+      "selection": "5-DSI-TOUCH-A panel",
+      "next": "Check seating, optical mask, release and touch operation on hardware"
+    },
+    "DSIPower": {
+      "source": "electronics/DominoP4/Power/Panel51/README.md",
+      "sha256": "194a131b6021f886a5bf559dc4e26bb3ce38015de0eb9784ad66044fe0103c13",
+      "boards": [
+        "Panel51"
+      ],
+      "selection": "Supplied 110 mm MX1.25 to three-position lead on Panel51 J52",
+      "next": "Verify plug key, polarity, service slack and startup current before powering the display"
+    },
+    "G": {
+      "source": "mechanical/p4-parts.csv",
+      "sha256": "ce5aea9c4f3c7d000dde6ab6af7d32f9000af8bb484e03a53cd36e91c2843775",
+      "boards": [
+        "HeadAKeyed",
+        "Panel51"
+      ],
+      "selection": "UNO Q, ASX00083 and camera contacts",
+      "next": "Confirm mating and tolerance with supplier contact geometry and a loaded assembly"
+    },
+    "R6": {
+      "source": "mechanical/p4-parts.csv",
+      "sha256": "ce5aea9c4f3c7d000dde6ab6af7d32f9000af8bb484e03a53cd36e91c2843775",
+      "boards": [
+        "HeadAKeyed",
+        "Panel51"
+      ],
+      "selection": "Loaded supplier connectors and cable limits",
+      "next": "Verify J206, J207, UNO Q VIN, J52 and camera mates with exact terminations and cable limits"
+    }
+  },
+  "cable_routes": {},
+  "evidence": {},
+  "vendor_parts": {
+    "source": "mechanical/p4-parts.csv",
+    "sha256": "ce5aea9c4f3c7d000dde6ab6af7d32f9000af8bb484e03a53cd36e91c2843775",
+    "legacy": [
+      "supplier.display.step"
+    ]
+  }
+}

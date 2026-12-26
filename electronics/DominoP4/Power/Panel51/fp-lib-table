@@ -1,0 +1,4 @@
+(fp_lib_table
+ (version 7)
+ (lib (name "Panel51") (type "KiCad") (uri "${KIPRJMOD}/Panel51.pretty") (options "") (descr "Display regulator and protected supply"))
+)

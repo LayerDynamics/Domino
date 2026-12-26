@@ -1,0 +1,63 @@
+"""P4 actuator power conductors, dimensions in millimetres."""
+import FreeCAD as A,Part,os
+V=A.Vector
+root=os.path.abspath('mechanical')
+d=A.openDocument(root+'/domino-p4-power.FCStd')
+target=os.path.join(os.environ.get('P4_OUT',root),'domino-p4-drive-loom.FCStd')
+def sweep(points,r):
+    edges=[]
+    last=points[0]
+    for a,b,c in zip(points,points[1:],points[2:]):
+        u=(a-b).normalize()
+        v=(c-b).normalize()
+        i,j=b+u*r,b+v*r
+        assert (i-last).dot(u)<0 and abs(u.dot(v))<1e-7
+        edges.extend([Part.makeLine(last,i),Part.Arc(i,b+(u+v)*r*(1-2**-.5),j).toShape()])
+        last=j
+    edges.append(Part.makeLine(last,points[-1]))
+    path=Part.Wire(edges)
+    shape=path.makePipeShell([Part.Wire([Part.makeCircle(1.2,points[0],V(1,0,0))])],True,False)
+    assert shape.isValid() and len(shape.Solids)==1
+    return shape,path.Length
+def inspect():
+    errors=[]
+    assert len(d.DriveHarness.Group)==2
+    for lead,x,y in [(d.DrivePositive,67,45),(d.DriveReturn,62,50)]:
+        for board,point,axis in [(d.PowerBoard,V(-46.4,y,65.795),0),(d.TorsoBoard,V(x,8.4,23.795),1)]:
+            openings=[]
+            for face in board.Shape.Faces:
+                if len(face.Wires)<2:continue
+                for loop in face.Wires:
+                    box=loop.optimalBoundingBox(False)
+                    if abs(box.Center[axis]-point[axis])<.001 and (box.Center-point).Length<.01:
+                        openings.append(box)
+            assert openings,(board.Name,point)
+            assert lead.Shape.distToShape(Part.Vertex(point))[0]<.001
+        lead.Shape.check()
+    print("P4 connector power openings_checked=4 poses_checked=1",flush=True)
+    for wire in d.DriveHarness.Group:
+        for o in d.Objects:
+            if o.TypeId!='Part::Feature' or o.Name==wire.Name:continue
+            if wire.Shape.BoundBox.intersect(o.Shape.BoundBox):
+                v=wire.Shape.common(o.Shape).Volume
+                if v>.001:errors.append((wire.Name,o.Name,round(v,3)))
+    print('INTERFERENCE',errors,flush=True)
+    assert not errors
+g=d.addObject('App::DocumentObjectGroup','DriveHarness')
+for n,x,y,a,b,z in [('Positive',67,45,-25,75,46),('Return',62,50,-29,79,49)]:
+    points=[V(-46.4,y,65.795),V(a,y,65.795),V(a,b,65.795),V(a,b,z-20),V(40,b,z-20),V(40,b,z),V(x,b,z),V(x,-6,z),V(x,-6,23.795),V(x,8.4,23.795)]
+    s,length=sweep(points,8)
+    w=d.addObject('Part::Feature','Drive'+n)
+    w.Label='J504.1 to J101.2' if n=='Positive' else 'J504.2 to J101.1'
+    w.Shape=s
+    w.addProperty("App::PropertyLength","RouteLength","Harness")
+    w.RouteLength=length
+    g.addObject(w)
+    print(w.Label,length,flush=True)
+d.recompute()
+inspect()
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+inspect()
+print('PASS drive',target,flush=True)

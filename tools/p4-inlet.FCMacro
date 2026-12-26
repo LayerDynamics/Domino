@@ -1,0 +1,57 @@
+"""Install J413 on the rear wrap. Run with freecadcmd from the project root."""
+import FreeCAD as A, Part, os, math, hashlib
+V=A.Vector
+root=os.path.abspath('mechanical')
+target=os.path.join(os.environ.get('P4_OUT',root),'domino-p4-inlet.FCStd')
+src=os.path.join(root,'stock/P4-harness/PJ-005A.step')
+assert hashlib.sha256(open(src,'rb').read()).hexdigest()=='b1be181cdc19730224c2d0809c176d1e38a97c0de1617c75a5598c51146392ee'
+d=A.openDocument(os.path.join(root,'domino-p4-regulator-loom.FCStd'))
+def cyl(r,y,h):
+    return Part.makeCylinder(r,h,V(65,y,46),V(0,1,0))
+def ring(r,i,y,h):
+    return cyl(r,y,h).cut(cyl(i,y-.1,h+.2))
+witness=ring(4.95,4.45,101,2)
+old=d.Wrap.Shape.common(witness).Volume
+assert old<.001
+print('control_detected=old opening retained area mm2',old/2,flush=True)
+d.Wrap.Shape=d.Wrap.Shape.fuse(ring(6.6,4.35,101,2)).removeSplitter()
+# Vendor STEP unites washer and nut in the uninstalled position.
+# Preserve housing, contacts and nose. Reconstruct obscured thread as nominal cylinder.
+s=Part.read(src)
+s.rotate(V(),V(0,0,1),90)
+s.translate(V(65,106.7,46))
+s=s.cut(ring(9,3.75,101,2.401)).fuse(ring(3.969,3.60,101,2.401)).removeSplitter()
+d.PowerJack.Shape=s
+d.PowerJack.Label='J413 Same Sky PJ-005A installed'
+def add(name,shape):
+    o=d.addObject('Part::Feature',name)
+    o.Shape=shape
+    for g in d.PowerJack.InList:
+        if g.TypeId=='App::DocumentObjectGroup':
+            g.addObject(o)
+            break
+add('J413Washer',ring(5.45,4.2,103,.5))
+pts=[V(65+5.4*math.cos(i*math.pi/3),103.5,46+5.4*math.sin(i*math.pi/3)) for i in range(6)]
+add('J413Nut',Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(V(0,2,0)).cut(cyl(4.2,103,3)))
+d.recompute()
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+print('inlet PJ-005A',target,flush=True)
+area=d.Wrap.Shape.common(witness).Volume/2
+print('mount_area_mm2='+str(area),flush=True)
+assert abs(area-witness.Volume/2)<.001
+for part in [d.PowerJack,d.J413Nut,d.J413Washer,d.Wrap]:
+    print(part.Name,len(part.Shape.Solids),part.Shape.isValid(),part.Shape.optimalBoundingBox(False),flush=True)
+    assert part.Shape.isValid() and len(part.Shape.Solids)==1
+    for other in d.Objects:
+        if other==part or other.TypeId!='Part::Feature': continue
+        if not part.Shape.BoundBox.intersect(other.Shape.BoundBox): continue
+        if part==d.Wrap and not other.Shape.BoundBox.intersect(cyl(6.6,101,2).BoundBox): continue
+        vol=part.Shape.common(other.Shape).Volume
+        if vol>.001: raise ValueError((part.Name,other.Name,vol))
+for a,b in [(d.PowerJack,d.Wrap),(d.Wrap,d.J413Washer),(d.J413Washer,d.J413Nut)]:
+    gap=a.Shape.distToShape(b.Shape)[0]
+    print(a.Name,b.Name,'gap_mm='+str(gap),flush=True)
+    assert gap<.001
+print('PASS inlet',flush=True)

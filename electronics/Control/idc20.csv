@@ -1,0 +1,21 @@
+pin,net,endpoint,direction,role
+1,GND,Common,GND,Logic return
+2,VCTRL,Pico2.3V3_OUT,out,Carrier logic only
+3,CTRL_TX,C6.IO22,out,System UART 115200 8N1
+4,CTRL_RX,C6.IO23,in,System UART 115200 8N1
+5,SDA,Pico2.GP4,bidir,I2C0 SDA
+6,SCL,Pico2.GP5,bidir,I2C0 SCL
+7,MOSI,Pico2.GP19,out,SPI0 TX
+8,MISO,Pico2.GP16,in,SPI0 RX
+9,SCK,Pico2.GP18,out,SPI0 SCK
+10,CS_N,Pico2.GP17,out,SPI0 CS
+11,PWM1,Pico2.GP6,out,PWM3A
+12,PWM2,Pico2.GP7,out,PWM3B
+13,SERVO_TX,Pico2.GP8,out,UART1 TX 57600 8N1
+14,SERVO_RX,Pico2.GP9,in,UART1 RX 57600 8N1
+15,DIR,Pico2.GP10,out,High selects TX
+16,ENABLE,Pico2.GP11,out,High requests actuator power
+17,FAULT_N,Pico2.GP12,in,Carrier healthy high
+18,HOME_N,Pico2.GP13,in,Home switch active low
+19,GND,Common,GND,Logic return
+20,GND,Common,GND,Logic return

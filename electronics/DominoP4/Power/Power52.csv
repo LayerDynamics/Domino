@@ -1,0 +1,15 @@
+from,to,role
+Split.RET_H,J801.1,head return
+FH.out,J801.2,fused head 12 V
+J802.1,S52.common,head return
+J802.2,S51.common,protected delayed head 12 V
+J502.2,J803.1,torso return distribution
+J502.1,J803.2,F501 protected torso 12 V distribution
+J804.1,J414.2,control and audio return
+J804.2,J414.1,protected delayed control and audio 12 V
+RC.J10.1,J701.1,isolated command return
+RC.J10.2,J701.2,switched 5 V command
+Split.RET_M,J702.1,full motor input return distribution
+FM.out,J702.2,FM protected motor input 12 V distribution
+J703.1,J101.1,full motor output return
+J703.2,J101.2,regulated motor positive

@@ -1,0 +1,136 @@
+"""Read only. Compare installed solids to fresh STEP exported at 100,100 mm."""
+import FreeCAD as A, Part, os
+V=A.Vector
+revision=os.getenv('P4_FIT_REVISION','boards')
+assert revision in ('boards','inlet','amplifier','vision-j1')
+target=os.path.abspath('mechanical/domino-p4-'+revision+'.FCStd')
+d=A.openDocument(target)
+print('P4 FIT',target,flush=True)
+checked=0
+for name,loc in [('Torso',V(52,58,18)),('Head',V(-65,44,231))]:
+    st=Part.read(os.path.join(os.environ['DOMINO_CHECK_DIR'],name+'.step'))
+    if name=='Head':st.rotate(V(),V(1,0,0),90)
+    st.translate(loc)
+    remaining=list(d.getObject(name+'Board').Shape.Solids)
+    for s in st.Solids:
+        match=min(remaining,key=lambda o:(o.CenterOfMass-s.CenterOfMass).Length)
+        assert (match.CenterOfMass-s.CenterOfMass).Length<.001,name
+        assert abs(match.Volume-s.Volume)<.001,name
+        assert s.cut(match).Volume<.001 and match.cut(s).Volume<.001,name
+        remaining.remove(match)
+        checked+=1
+    assert not remaining
+    print('CHECKED',name,len(st.Solids),flush=True)
+for mount,board,pts,axis in [(d.Pan,d.TorsoBoard,[V(55.5,54,18),V(73,10,18)],V(0,0,-1)),(d.Bonnet,d.HeadBoard,[V(-44,44,219),V(-62,44,190)],V(0,1,0))]:
+    for pt in pts:
+        pilot=Part.makeCylinder(.84,6.4,pt,axis)
+        shank=Part.makeCylinder(1,1.6,pt,-axis)
+        shoulder=Part.makeCylinder(2.5,1,pt,axis)
+        print('MOUNT',mount.Name,pt,pilot.common(mount.Shape).Volume,shank.common(board.Shape).Volume,shoulder.common(mount.Shape).Volume,flush=True)
+        assert pilot.common(mount.Shape).Volume<.001 and shank.common(board.Shape).Volume<.001
+        assert shoulder.common(mount.Shape).Volume>16
+        # Check seating independently from screw clearance.
+        seat=Part.makeCylinder(2.5,.1,pt,-axis).common(board.Shape)
+        assert seat.Volume>.001 and seat.distToShape(mount.Shape)[0]<.001
+        seat.translate(-axis)
+        assert seat.distToShape(mount.Shape)[0]>.99
+        displaced=shank.copy()
+        displaced.translate(V(1,0,0))
+        assert displaced.common(board.Shape).Volume>.001
+hits=[]
+# C101 pad 1 at (112.5,110), 180 degrees, pitch 3.5. Board top Z=19.6.
+cap_origin=V(52+12.5-1.75,58-10,19.6)
+cap_probe=Part.makeCylinder(4,11.5,cap_origin)
+cap_candidates=[s for s in d.TorsoBoard.Shape.Solids if s.common(cap_probe).Volume>100]
+assert len(cap_candidates)==1
+height=cap_candidates[0].optimalBoundingBox(False).ZMax-cap_origin.z
+print(f'C101 modeled_top_above_board_mm={height:.3f} required_height_mm=11.5',flush=True)
+for obj in d.Objects:
+    if obj.TypeId=='Part::Feature' and obj!=d.TorsoBoard and cap_probe.BoundBox.intersect(obj.Shape.BoundBox):
+        overlap=cap_probe.common(obj.Shape).Volume
+        if overlap>.001:hits.append(('C101',obj.Name,overlap))
+tested=(d.TorsoBoard,d.HeadBoard)
+assert all(board in d.Distribution.Group for board in tested)
+if revision in ('inlet','amplifier','vision-j1'):
+    assert d.PowerBoard in d.Distribution.Group
+    assert len(d.DriveHarness.Group)==2 and len(d.RegulatorHarness.Group)==4
+for board in tested:
+    assert len(board.Shape.Solids)=={'HeadBoard':6,'TorsoBoard':7}[board.Name]
+
+    s=board.Shape
+    for o in d.Objects:
+        if o.TypeId!='Part::Feature' or board==o:continue
+        if s.BoundBox.intersect(o.Shape.BoundBox) and s.optimalBoundingBox(False).intersect(o.Shape.optimalBoundingBox(False)):
+            v=s.common(o.Shape).Volume
+            if v>.001:hits.append((board.Name,o.Name,round(v,3)))
+# Straight insertion reserves past each connector housing, no wire bend included.
+headers=0
+for name,holes in [('HeadBoard',[(7,5,6),(7,13,5),(7,21,5),(7,29,5),(13,37,2)]),('TorsoBoard',[(10,35,3),(10,28,3),(10,20,3),(18,4,2)])]:
+    for x,y,count in holes:
+        if name=='HeadBoard':
+            slot=Part.makeBox(4+2*(count-1),10,5,V(-65+x-2,26.4,231-y-2.5))
+        else:
+            slot=Part.makeBox(11 if count==3 else 6,5,10,V(52+x-(3 if count==3 else 2),58-y-2.5,25.6))
+        # JST PH and EH top-entry drawings, dimensions A and B (mm).
+        span,width={2:(2,5.9),3:(5,10),5:(8,11.9),6:(10,13.9)}[count]
+        head=name=='HeadBoard'
+        axial=2 if head else 1
+        through=1 if head else 2
+        row=231-y if head else 58-y
+        boardsolid=[v for v in d.getObject(name).Shape.Solids
+                    if abs(v.optimalBoundingBox(False).Center[axial]-row)<1]
+        housing,=[v for v in boardsolid if v.optimalBoundingBox(False).XLength<20]
+        bounds=housing.optimalBoundingBox(False)
+        # Section through all solder tails rather than their uneven beveled ends.
+        axis=V(0,1,0) if head else V(0,0,1)
+        plane=Part.makePlane(120,120,V(-90,45,row-60) if head else V(0,row-60,17),axis)
+        plane=Part.Face(Part.makePolygon([V(cx,45,cz) for cx,cz in
+            [(-80,170),(-20,170),(-20,250),(-80,250),(-80,170)]])) if head else plane
+        sections=housing.common(plane)
+        pins=sorted(f.CenterOfMass.x for f in sections.Faces)
+        first=(-65 if head else 52)+x
+        print("JST",name,row,bounds.XLength,pins,flush=True)
+        assert abs(bounds.XLength-width)<.01 and len(pins)==count
+        assert all(abs(pin-first-i*span/(count-1))<.01 for i,pin in enumerate(pins))
+        headers+=1
+        # On the populated assembly J205 has a plug in its insertion reserve.
+        # Test the installed occupants and the rigid unplug path with tails released.
+        if revision in ('amplifier','vision-j1') and (name,x,y)==('HeadBoard',13,37):
+            plug=[d.PHR2,d.PHContact1,d.PHContact2,d.PHCore1,d.PHCore2]
+            loom=plug+[d.AmpWire1,d.AmpWire2]
+            occupied=[o for o in d.Objects if o.TypeId=='Part::Feature' and o.Name!=name
+                      and slot.BoundBox.intersect(o.Shape.BoundBox) and slot.common(o.Shape).Volume>.001]
+            assert sorted(o.Name for o in occupied)==sorted(o.Name for o in loom)
+            for step in range(13):
+                for part in plug:
+                    s=part.Shape.copy()
+                    s.translate(V(0,-step*.5,0))
+                    for o in d.Objects:
+                        if o.TypeId!='Part::Feature' or o in loom:continue
+                        if s.BoundBox.intersect(o.Shape.BoundBox) and s.common(o.Shape).Volume>.001:
+                            hits.append(('DRAW',step,part.Name,o.Name))
+                    if step==12:assert s.distToShape(d.HeadBoard.Shape)[0]>.1
+            print('J205 occupied_parts=7 rigid_draw_steps=13 released_tails_required',flush=True)
+            continue
+        for obj in d.Objects:
+            if obj.TypeId!='Part::Feature' or obj.Name==name:continue
+            if slot.BoundBox.intersect(obj.Shape.BoundBox):
+                v=slot.common(obj.Shape).Volume
+                if v>.001:hits.append(("INSERT",name,x,y,obj.Name,round(v,3)))
+print(f"headers_checked={headers}",flush=True)
+print(f"boards_fitted={len(tested)}\ncollisions={len(hits)}\nsolids_checked={checked}",flush=True)
+print('HITS',hits,flush=True)
+if hits:raise RuntimeError('PCB collision')
+print('READBACK',target,flush=True)
+# Electrical mating alone cannot support the stack. Report the independent
+# tray contact check separately from distribution-board fit. Direct contact
+# is only a prerequisite for this tray design, never proof of retention.
+gaps={o.Name:o.Shape.distToShape(d.BoardTray.Shape)[0] for o in (d.UNO,d.ASX00083)}
+for name,gap in gaps.items():
+    print(f'P4 FIT {name}_tray_gap_mm={gap:.6f}',flush=True)
+if min(gaps.values())>.001:
+    print('P4 FIT WARNING: neither stacked board contacts the tray',flush=True)
+    if os.getenv('P4_REQUIRE_TRAY_CONTACT')=='1':
+        raise ValueError('disconnected board stack from tray')
+A.closeDocument(d.Name)
+print('P4 FIT PASS distribution boards only solids_checked=%d mounts_checked=4 poses_checked=1 control_detected=disconnected seats and shifted screws'%checked,flush=True)

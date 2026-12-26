@@ -1,0 +1,6 @@
+(sym_lib_table
+  (version 7)
+
+  (lib (name "Startup51") (type "KiCad") (uri "${KIPRJMOD}/Startup51.kicad_sym") (options "") (descr ""))
+  (lib (name "DominoPackages") (type "KiCad") (uri "${KIPRJMOD}/../../../DominoPackages.kicad_sym") (options "") (descr "Domino package-specific schematic symbols"))
+)

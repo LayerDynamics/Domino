@@ -1,0 +1,21 @@
+{
+  "configuration": "Domino P4 DSI and keyed Option A",
+  "system": "DominoP4/DominoP4",
+  "sheets": ["DominoP4/Field", "DominoP4/Interfaces"],
+  "forbidden": ["HeadHubEnvelope", "HeadHubMount", "HubHostLead", "HubHostBoot"],
+  "installed": {
+    "DominoP4/Head/OptionA/CT155/CT155": ["CurrentBoard", [5.66944, -33.4573, 197.925], [0, 0, 180]],
+    "Backplane/Backplane": ["Backplane", [-138, 37.5, 53], [0, 0, 0]],
+    "RoboticsCarrier/RoboticsCarrier": ["RoboticsCarrier", [-20, -103, 60], [90, 0, 0]],
+    "Control/Module/Module": ["ControlModule", [-128.27, 93.92, -32.835], [0, -90, 90]],
+    "Control/Socket/Socket": ["Socket", [-85.5, 101, -39.5], [0, -90, 90]],
+    "DominoP4/Power/Power": ["PowerBoard", [-175, -99, 60], [90, 0, 0]],
+    "DominoP4/Power/CutLoop/CutLoop": ["CutLoop", [11.8, 79, 139.9], [180, 0, 90]],
+    "DominoP4/Power/Motor51/Motor51": ["Motor51", [-152, 92, 16], [0, 0, 0]],
+    "DominoP4/Power/Startup51/Startup51": ["Startup51", [-170.5, 163, 21], [0, 0, 0]],
+    "DominoP4/Power/Panel51/Panel51": ["Panel51", [-116, 102, 158.865], [0, 0, 0]],
+    "DominoP4/Torso/Torso": ["TorsoBoard", [-48, 158, 18], [0, 0, 0]],
+    "DominoP4/FrontPanel/FrontPanel": ["FrontPanelPCB", [-89.5, -69.5, -15], [0, 0, -90]],
+    "DominoP4/Head/OptionA/HeadAKeyed": ["HeadBoard", [-165, 43.985, 331], [0, 0, 90]]
+  }
+}

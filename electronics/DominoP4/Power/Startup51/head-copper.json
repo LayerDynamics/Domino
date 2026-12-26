@@ -1,0 +1,8 @@
+{
+  "board_mm": 1.6,
+  "max_barrel_length_mm": 1.70,
+  "min_outer_finished_um": 70,
+  "min_barrel_wall_um": 35,
+  "min_finished_hole_mm": 0.27,
+  "min_escape_finished_mm": 0.27
+}

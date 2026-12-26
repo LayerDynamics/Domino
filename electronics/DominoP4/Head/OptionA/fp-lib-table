@@ -1,0 +1,1 @@
+(fp_lib_table (version 7) (lib (name "Head")(type "KiCad")(uri "${KIPRJMOD}/Head.pretty")(options "")(descr "Terminal edge entry")) (lib (name "Connector_Domino")(type "KiCad")(uri "${KIPRJMOD}/Connector_Domino.pretty")(options "")(descr "J207 edge X30")))

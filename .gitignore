@@ -1,0 +1,57 @@
+# Build outputs and dependency caches
+target/
+node_modules/
+.tscircuit/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+*.o
+*.dSYM/
+*.elf
+*.map
+*.log
+*.tmp
+
+# Local settings, editor files and credentials
+.DS_Store
+._*
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+*.pem
+
+# KiCad and FreeCAD session state and automatic backups
+*.kicad_prl
+~*.kicad_*.lck
+~*.lck
+*-backups/
+_autosave-*
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.FCBak
+*.FCStd[0-9]*
+*.FCStd.bak
+
+# Local workflow files and private work queue
+/handoffs/
+/tools/p4_tasks.py
+/tests/test_p4_tasks.py
+/docs/engineering/p4-remaining.csv
+
+# Local full-assembly exchange export, regenerated from FreeCAD
+/mechanical/domino-p4.step
+
+# Local concept art and generated offline handbook
+/docs/domino-modular.png
+/docs/engineering/Domino.html

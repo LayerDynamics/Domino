@@ -1,0 +1,18 @@
+# Run in directory containing the upright assembly.
+import FreeCAD as A,MeshPart,Mesh,os
+V=A.Vector
+d=A.openDocument(os.path.abspath('domino-p4-harness.FCStd'))
+os.makedirs('kit',exist_ok=True)
+for n,angle in [('Pan',180),('BoardTray',0),('BaseDock',90),('HeadDock',180),('BaseGrip',0),('HeadGrip',0),('MediaCombFront',0),('MediaCombRear',0),('Bonnet',90)]:
+ a=getattr(d,n).Shape.copy()
+ print(n,len(a.Solids),a.isValid(),flush=True)
+ if angle:a.rotate(V(),V(1,0,0),angle)
+ a.translate(V(-a.BoundBox.Center.x,-a.BoundBox.Center.y,-a.BoundBox.ZMin))
+ m=MeshPart.meshFromShape(Shape=a,LinearDeflection=.045,AngularDeflection=.16,Relative=False)
+ m.removeDuplicatedPoints()
+ m.removeDuplicatedFacets()
+ file='kit/'+n+'.stl'
+ m.write(file)
+ r=Mesh.Mesh(file)
+ print('mesh',n,r.isSolid(),r.countComponents(),round(abs(r.Volume)/a.Volume,4),flush=True)
+ assert a.isValid() and len(a.Solids)==1 and r.isSolid() and r.countComponents()==1 and abs(abs(r.Volume)/a.Volume-1)<.01

@@ -1,0 +1,45 @@
+# Lay flat on the back face with the bearing seats and countersinks upwards.
+import os,FreeCAD as A,Part,Mesh,MeshPart,math
+V=A.Vector
+out=os.environ['P4_PRINT']
+d=A.openDocument(os.path.abspath('mechanical/domino-p4-drives.FCStd'))
+shapes=[]
+for o in d.FiveBar.Group+d.Retainers.Group+d.Ground.Group+d.Counterbalance.Group:
+    n=o.Name
+    if n=='Pan' or n.endswith(('Spring','Pin')):continue
+    a=o.Shape.copy()
+    side=1 if n.startswith('Front') else -1
+    if 'Cap' in n:a.rotate(V(),V(1,0,0),180)
+    elif 'Mount' not in n:
+        sign=side*(-1 if 'Rod' in n else 1)
+        a.rotate(V(),V(0,1,0),-90*sign)
+        if 'Crank' in n or 'Rod' in n:
+            pin=getattr(d,('Front' if side==1 else 'Rear')+'Elbow').Shape.BoundBox.Center
+            origin=d.CarrierPin.Shape.BoundBox.Center if 'Rod' in n else V(0,-24*side,26)
+            a.rotate(V(),V(0,0,1),-math.degrees(math.atan2(pin.y-origin.y,-sign*(pin.z-origin.z))))
+    shapes.append((n,a))
+g=Part.makeBox(70,34,5)
+for i in range(3):
+    g=g.cut(Part.makeCylinder(8+.08*i,7,V(12+23*i,21,-1)))
+    g=g.cut(Part.makeCylinder(1.5+.05*i,7,V(12+23*i,5,-1)))
+MeshPart.meshFromShape(Shape=g,LinearDeflection=.035,AngularDeflection=.18,Relative=False).write(out+'/Gauge.stl')
+assert len(shapes)==18 and all(name!='Gauge' for name,_ in shapes)
+plate=Mesh.Mesh()
+x=y=12; ymax=y
+for name,a in sorted(shapes,key=lambda t:-t[1].BoundBox.YLength):
+    b=a.BoundBox
+    a.translate(V(-b.XMin,-b.YMin,-b.ZMin))
+    if x+b.XLength>220:x=12;y=ymax+6
+    assert y+b.YLength<230
+    m=MeshPart.meshFromShape(Shape=a,LinearDeflection=.035,AngularDeflection=.18,Relative=False)
+    m.removeDuplicatedPoints()
+    m.removeDuplicatedFacets()
+    assert m.isSolid() and m.countComponents()==1,name
+    m.write(out+'/'+name+'.stl')
+    m.translate(x,y,0);plate.addMesh(m)
+    print('print',name,round(x,1),round(y,1),flush=True)
+    x+=b.XLength+6;ymax=max(ymax,y+b.YLength)
+plate.write(out+'/P4-plate.stl')
+m=Mesh.Mesh(out+'/P4-plate.stl')
+assert m.countComponents()==len(shapes) and m.isSolid()
+print('PRINT PASS',len(shapes),m.BoundBox,flush=True)

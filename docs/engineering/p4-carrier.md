@@ -1,0 +1,41 @@
+# P4 moving head • carrier decision
+
+**Prototype without a custom USB hub.** Keep the current engineering prototype frozen as the comparison. Evaluate a retained VIN and audio interface on the existing Head distributor before commissioning any new PCB. The smallest possible additional board count is zero. The smallest verified replacement outline is still unknown.
+
+## What is actually connected
+
+The [per-reference map](p4-carrier.csv) reconciles the native HeadHub schematic (SHA-256 6ec5dfbf88351768d2b4894a3441c5595a853de0bac22fdd51c5cfdc6215a0a0), its design BOM and the 6d942012 board. Nets exclude explicit unconnected pins. The 119 references comprise 115 electrical positions plus four mounting holes. These are function allocations for a successor design. Do not depopulate the existing board.
+
+| Map key | Count | Successor decision |
+|---|---:|---|
+| video | 45 | Replace J2, U3, U6, U8 and their HDMI, bridge and local supply networks with carrier DSI. |
+| touch | 3 | J3, U10 and C4 lose their USB touch function. Panel power remains a separate requirement. |
+| HPD | 1 | R109 joins U3 and U2. Retire only with the bridge and corresponding PD configuration. |
+| fanout | 13 | U1 and support network can go once audio is the sole downstream device and bypasses the hub. Confirm no requirement for simultaneous internal USB expansion. |
+| audio | 3 | J4, U9 and C3 require direct USB with valid VBUS and protection or proven native digital audio. |
+| PD | 18 | U2, U4 and support parts can go when external VIN replaces host charging and DP negotiation goes away. |
+| host | 2 | J1 and C12 serve USB, video and host power. Remove after rerouting all three. |
+| logic | 6 | U7, L7, R70, R71, C70 and C71 are unnecessary once the 3.3 V loads disappear. FE33 is distinct. |
+| supply | 14 | Reuse the two-pole screw input function. Reassess the U5 converter including C54/C55 against actual panel and peripheral loads. |
+| shared | 10 | Recalculate common bypass and bulk capacitors with their loads. No independent savings credited. |
+| mount | 4 | Replace tray attachment only after confirming restraint, insulation and withdrawal. |
+
+**48 dedicated positions** lose their functions with DSI and touch, leaving 71 to resolve. After conditional HPD and the entire 16-position remaining USB branch, 54 remain. Removing the 18 PD and two host positions leaves 34. Removing six local logic positions leaves 28 including mounting and rail support. The 28 are a review pool, not a proposed BOM. U1.25 and U1.26 connect both U9 and U10 via PWR_N and OC_N. Preserve independent current limiting and fault handling when changing topology.
+
+## Minimum viable interfaces
+
+1. **Display.** Arduino's [current manual](https://github.com/arduino/docs-content/blob/main/content/hardware/uno/carriers/uno-media-carrier/tutorials/01.user-manual/content.md) lists 5-dsi-touch-a. Use DISPLAY and the [kit](https://www.waveshare.com/wiki/5-DSI-TOUCH-A) 200 mm ribbon plus separate power. Prove landscape, touch coordinates, cold start, sleep and optical edges. Treat USB-C DisplayPort as unavailable in DSI mode. Preserve right-side service access.
+2. **Digital audio, preferred.** [Carrier JMISC §5.3](https://docs.arduino.cc/resources/datasheets/ASX00083-datasheet.pdf) pins 46/48 supply MI2S0 clock and word select in the proposed host-master mode. Pins 50/52 are D0/D1. Verify direction and concurrent Linux capture and playback before assigning data pins. The separate 24 × 44 mm Head PCB already distributes J201.3 clock, .5 frame, .4 capture and .6 playback. J201.1 supplies MIC_V and .2 return. J205.1 must retain the separate fused 5 V AUDIO_5V feed to J204. Never connect 12 V to it. J201.2 and J205.2 share /RETURN. Verify voltage drop and thin parallel returns with the main return open before combining VIN and audio (E02). Preserve J202/J203 left and right microphones. Check the 1.8 V domain, source current, rise times, boot states and returns. [ICS-43434](https://cdn-shop.adafruit.com/product-files/6049/6049_DS-000069-ICS-43434-v1.2.pdf) permits 1.65–3.63 V at the chip and [MAX98357A](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX98357A-MAX98357B.pdf#page=6) specifies 1.3 V digital high minimum. Verify actual breakout circuitry and margins. Never drive 3.3 V into 1.8 V inputs. Add directional translation only where necessary. Replace the old splice/crimp harness with a keyed stock cable and matched footprints. The analog jacks cannot directly feed this digital chain.
+3. **Fallback audio.** Keep the [MCHStreamer Lite](https://www.minidsp.com/products/usb-audio-interface/mchstreamer-lite) as a single USB peripheral. Verify [host mode](https://docs.arduino.cc/tutorials/uno-q/host-mode/), power budget and a removable stock lead. This occupies USB-C and may require disconnecting audio for service. Reject permanent obstruction or loss of simultaneous peripherals. A separate stock powered hub is the fallback if concurrency is required. No equivalent service fit established yet.
+4. **Power.** Keep HF01 protected 12 V and the screwdriver terminal. Prefer a keyed retained adapter to [UNO Q JANALOG VIN and GND](https://docs.arduino.cc/resources/datasheets/ABX00162-ABX00173-datasheet.pdf#page=10). Keep a single source and verify fusing, branch current, reverse protection, cutoff and USB service backfeed. Do not feed carrier J13. [Section 5.1](https://docs.arduino.cc/resources/datasheets/ASX00083-datasheet.pdf) calls pin 2 DC_IN while the [pinout](https://docs.arduino.cc/resources/pinouts/ASX00083-full-pinout.pdf) labels 2 as 5 V output and 3 as VIN. Resolve by board revision and unpowered continuity. Panel requirement is 4.75–5.30 V. At nominal 5 V the total allowable drop is 250 mV. Arduino measured 350 mV at 1 A on its buck OR path. Measure actual JSPI1 and panel endpoints across load and startup. Reject undervoltage, MOSI obstruction that breaks service, and unsafe sequencing. Provision a dedicated regulated branch if needed. A [17.8 mm square module](https://www.pololu.com/product/2858/specs) is a packaging candidate only. Include connectors, thermal clearance and preassembled leads.
+
+## Trade and decision boundary
+
+The baseline consumes 990 mm² of PCB plus the existing 1,056 mm² audio PCB and separate USB audio module. Integrating the adapter within the existing audio outline would avoid 990 mm² of rectangular board envelope, or 48.4% of these two boards combined, before mounts and cables. No measured cost or power savings. Compare fitted module plus cables, assembly and test cost against a revised distributor including mating connectors and protection. Fewer custom assemblies favor combined audio and VIN only if mated placement, EMI, repair and 70 mm service travel pass. Otherwise separate a compact power adapter. A passive two-layer board is conditional on successful audio and rail tests. No stock adapter or final dimension is cleared for production.
+
+## Open decisions
+
+- **B46** Obtain the exact kit flex drawing and sample. Measure both stiffeners and insertion depths against the [cassette](../../mechanical/p4-dsi-cassette.md). Verify the 2.342 mm minimum inside radius and 4 mm modeled reserve without latch load throughout withdrawal. If insufficient, move internal supports and reroute the same ribbon.
+- **G** Section the loaded 20.82554.051, GPEC212-3002A011C1AF and 10172241 interfaces against supplier data or measured samples. Resolve UNO/ASX 58.09571, J1SFW/pads 0.036863 and J1SFW/tail 0.115379 mm³. Preserve strict originals. Repeat static and 61-pose checks after changes.
+- **R6** Separate legacy HDMI J302 and USB J306 qualification from the active DSI path. Preserve legacy tests until variant retirement is authorized. Obtain loaded geometry, travel limits and SC1130 terminations. Reconcile Camera Module 3 autofocus with the IMX219-only support in Arduino's manual. Fixed focus fails the product requirement.
+- **H3** Avoid the legacy process if the replacement is adopted and independently qualified. Otherwise request written approval of the historical six-layer build, fill and cap, U2 tolerances, channel extraction and coupons. Neither retirement nor supplier acceptance has been granted.

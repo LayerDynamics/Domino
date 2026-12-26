@@ -1,0 +1,71 @@
+import os,FreeCAD as A,Part,Mesh,math
+V=A.Vector
+def box(x,y,z,w,l,h):return Part.makeBox(w,l,h,V(x-w/2,y-l/2,z))
+def collision(a,b):
+    if not a.BoundBox.intersect(b.BoundBox):return False
+    return sum(abs(s.Volume) for s in a.common(b).Solids)>.001
+from pathlib import Path
+import csv,hashlib
+stock=Path('mechanical/stock/P4-harness')
+with (stock/'sources.csv').open() as f:
+    hashes={r[1]:r[3] for r in csv.reader(f) if len(r)>3}
+for model in ('5413Pad.step','5413Pin.step'):
+    assert hashlib.sha256((stock/model).read_bytes()).hexdigest()==hashes[model]
+checked=[]
+hits=[]
+contacts=[]
+old=A.openDocument(os.path.abspath('mechanical/domino-p4-carrier.FCStd'))
+for suffix in ('','-sleep','-look'):
+    target=os.path.abspath('mechanical/domino-p4-harness'+suffix+'.FCStd')
+    d=A.openDocument(target)
+    parts=[o for o in d.Objects if o.TypeId=='Part::Feature']
+    q=sorted([s.optimalBoundingBox(False) for s in d.UNO.Shape.Solids if s.BoundBox.ZMin<17.01 and s.BoundBox.YLength>38],key=lambda b:b.XMin)
+    assert len(q)==len(d.MatingStudy.Group)==2
+    for b,o in zip(q,d.MatingStudy.Group):
+        v=b.Center
+        t=box(v.x,v.y,-20,6.5,39.5,36.99)
+        assert collision(old.Pan.Shape,t)
+        assert len(o.Shape.Solids)==3 and t.BoundBox.isInside(o.Shape.optimalBoundingBox(False))
+        for k in parts:
+            if k not in d.MatingStudy.Group:assert not collision(t,k.Shape),k.Name
+    print('Rejected blocked pan. Both header ports clear',target,flush=True)
+    for i,o in enumerate(d.Harness.Group):
+        assert o.Shape.isValid(),o.Name
+        for k in parts:
+            if k not in d.Harness.Group[i:] and collision(o.Shape,k.Shape):hits.append((target,o.Name,k.Name))
+    assert len(d.Harness.Group)==23,len(d.Harness.Group)
+    for tag in ('Base','Head'):
+        a=getattr(d,tag+'Pads5413').Shape
+        b=getattr(d,tag+'Pins5413').Shape
+        assert len(a.Solids)==8 and len(b.Solids)==13
+        for i in range(5):
+            gap=a.Solids[i+3].distToShape(b.Solids[i+8])[0]
+            assert gap<.001
+            contacts.append(gap)
+    for i in range(5):
+        a=getattr(d,'AuxLead'+str(i)).Shape
+        assert abs(a.Volume/(math.pi*.56**2)-155.907)<.1
+        for tag in ('Base','Head'):
+            assert a.distToShape(getattr(d,tag+'Pins5413').Shape)[0]<.001
+    if not suffix:
+        passage=box(33,31,78,22.81,7.61,82.099)
+        for k in parts:
+            if k.Name.startswith(('AuxLead','HeadGrip','HeadPins')):continue
+            assert not collision(passage,k.Shape),('exit',k.Name)
+        assert collision(passage,box(33,31,144,4,4,4))
+        print('control_detected=blocked route. Head grip passes bonnet and lid',flush=True)
+        for f in os.listdir('mechanical/p4-harness'):
+            if not f.endswith('.stl'):continue
+            mesh=Mesh.Mesh(os.path.abspath('mechanical/p4-harness/'+f))
+            a=getattr(d,f[:-4]).Shape
+            assert mesh.isSolid() and mesh.countComponents()==1 and abs(abs(mesh.Volume)/a.Volume-1)<.01
+    assert not hits,hits
+    checked.append(target)
+    print('loom clear',target,flush=True)
+    A.closeDocument(d.Name)
+A.closeDocument(old.Name)
+print('poses_checked='+str(len(set(checked))),flush=True)
+print('collisions='+str(len(hits)),flush=True)
+print('contacts_checked='+str(len(contacts)),flush=True)
+print('max_contact_gap_mm='+str(max(contacts)),flush=True)
+print('PASS loom',flush=True)

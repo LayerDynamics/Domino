@@ -1,0 +1,21 @@
+import os, FreeCAD as A, Part
+w=os.environ.get('W','.')
+def check(k):
+    if k not in (50,60):raise ValueError('invalid setting')
+try:check(90)
+except ValueError as e:print('Rejected',e,flush=True)
+else:raise AssertionError
+for k in (50,60):
+    for pose,offsets in [('upright',(0,0)),('sleep',(52,52)),('look',(49,-9))]:
+        file=os.path.abspath('mechanical/domino-p4'+('-high' if k==60 else '')+'-'+pose+'.FCStd')
+        if pose=='upright':file=os.path.abspath('mechanical/domino-p4-'+('drives' if k==50 else 'high')+'.FCStd')
+        d=A.openDocument(file)
+        for tag,offset in zip(['Front','Rear'],offsets):
+            o=getattr(d,tag+'Spring')
+            check(o.PreloadDeg)
+            assert o.DeflectionDeg==k+offset and o.PreloadDeg==k
+            gaps=[o.Shape.distToShape(getattr(d,tag+x).Shape)[0] for x in ['IndexPin','DrivePin','Guide','Rod']]
+            print('spring preload',k,pose,tag,o.DeflectionDeg,'gaps',*[round(x,3) for x in gaps],flush=True)
+            assert max(gaps[:2])<.65 and min(gaps[2:])>.05
+        A.closeDocument(d.Name)
+print('PASS stock springs',flush=True)

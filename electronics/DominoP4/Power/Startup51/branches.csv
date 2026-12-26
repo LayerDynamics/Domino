@@ -1,0 +1,4 @@
+ref,part,input,output,reference,ILM_ohm,DVDT_pF,permissive
+U801,TPS259470LRPWR,FH.out,S51.common,Split.RET_H,920,2700,head demand interlock required
+U802,TPS259470LRPWR,J502.1,J414.1,J502.2,1820,2700,audio demand interlock required
+U702,TPS259470LRPWR,K701.NO,motorvin,Split.RET_M,953,2700,motor EN via AUXOFF

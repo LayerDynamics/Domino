@@ -1,0 +1,242 @@
+"""Run in freecadcmd with P4_SERVICE set to the assembly to test."""
+import FreeCAD as App
+import Part
+import os, runpy
+from pathlib import Path
+
+V = App.Vector
+doc = App.openDocument(os.environ['P4_SERVICE'])
+parts = {o.Name: o.Shape for o in doc.Objects if o.TypeId == 'Part::Feature'}
+stock = {'Socket', 'ControlModule', 'ControlEnvelopes'}
+failures = []
+
+# Only explicit terminated leads and removable IDC parts may be released.
+# A board driver, fastener, housing or frame can never match these sets.
+def removable(group, names):
+    g=doc.getObject(group)
+    return set() if g is None else {o.Name for o in g.Group if o.Name in names and o.TypeId=='Part::Feature'}
+
+def pair(tag):
+    return removable('DriveHarness', {'Link'+tag+str(i) for i in (0,1)})
+
+def ribbon(tag, plugs):
+    return removable('BackplaneLinks', set(plugs) | {tag+'Strip'+str(i) for i in range(4)})
+
+loop=pair('Loop')
+supply=pair('Supply')
+control=ribbon('Control', ('PlugBP1','PlugSK'))
+actuator=ribbon('Actuator', ('PlugBP3','PlugRC'))
+shell_panels = removable('OuterShell', {'ShellTopDeckLeft','ShellTopDeckRight','ShellTopGpioHatch','ShellRearTopHood','ShellFrontLeftModule','ShellFrontLeftDpad','ShellFrontRightModule','ShellLeftDebugDoor','ShellRightGpioDoor','ShellRearCutDoor','ShellFrontCowl','ShellLeftSide','ShellRightSide','ShellRearPanel','ShellRimLeft','ShellRimRight','ShellLeftDebugBezel','ShellLeftVentCartridge','ShellRightGpioBezel','ShellRightIOPanel','ShellRearPowerBezel','ShellM3','ShellBody','ShellRim','ShellLeftPanel','ShellRightPanel','ShellTopLeft','ShellTopRight'})
+top_gpio_door = removable('OuterShell', {'ShellTopGpioHatch'})
+guard = removable('OuterShell', {'ShellRearGuard','ShellRearGuardM3'})
+shell_panels |= guard
+release={
+    'Backplane':control | actuator | removable('FrontPanel', {'FrontPanelI2CLead'}) | shell_panels,
+    'RoboticsCarrier':loop | supply | pair('Motor') | actuator | removable('DriveHarness',{'LinkServoTTL'}) | shell_panels,
+    'CutLoop':pair('Feed') | loop | supply | shell_panels,
+    'Socket':(control - {'PlugSK'}) | guard
+}
+for board, names in release.items():
+    if names:
+        print('SERVICE disconnect and move clear for',board,sorted(names),flush=True)
+if 'PlugSK' in parts:
+    # Leave the SK end seated and feed the free ribbon by hand during withdrawal.
+    stock.add('PlugSK')
+
+
+def clearance(name, probe, skip=()):
+    for label, shape in parts.items():
+        if label in skip or not shape.BoundBox.intersect(probe.BoundBox):
+            continue
+        hit = probe.common(shape)
+        if hit.Volume > 1.e-4:
+            failures.append((name, label, hit.Volume, str(hit.BoundBox)))
+
+def travel(name, members, start, delta):
+    # A per-solid box conservatively encloses every translated position.
+    removed = {'SocketScrews'}
+    if 'Socket' in members and 'RearKeepers' in parts:
+        removed = {'RearKeepers'}
+    if 'CutLoop' in members:
+        removed = {'CutMounts'}
+    for member in members:
+        removed |= release.get(member, set())
+    for member in members:
+        for shape in parts[member].Solids:
+            bounds = shape.BoundBox
+            low = V(bounds.XMin, bounds.YMin, bounds.ZMin) + start
+            for i in range(3):
+                low[i] += min(0, delta[i])
+            probe = Part.makeBox(bounds.XLength + abs(delta.x), bounds.YLength + abs(delta.y),
+                                 bounds.ZLength + abs(delta.z), low)
+            clearance(name, probe, set(members) | removed)
+
+if guard:
+    assert len(guard)==2 and len(parts['ShellRearGuardM3'].Solids)==2
+    # The closed guard must retain the module. Release only these two
+    # shared fasteners and the guard before rear service.
+    moved=parts['Socket'].copy()
+    moved.translate(V(0,3,0))
+    closed=moved.common(parts['ShellRearGuard']).Volume
+    assert closed>0.001
+    print('Closed guard blocks withdrawal mm3',closed,flush=True)
+    for screw in parts['ShellRearGuardM3'].Solids:
+        c=screw.BoundBox.Center
+        clearance('guard driver',Part.makeCylinder(3,40,V(c.x,106.5,c.z),V(0,1,0)),{'ShellRearGuardM3'})
+    for i in range(1,10):
+        probe=parts['ShellRearGuard'].copy()
+        probe.translate(V(0,i*.5,0))
+        clearance('guard release',probe,guard)
+if 'UNO' in parts and parts['UNO'].BoundBox.ZMin>200:
+    approach=Part.makeBox(38,13,7,V(70.51,13.35,214))
+    grip=Part.makeBox(45,16,10,V(70.51,11.86,212.5))
+    unplug=set()
+    if 'DirectAudioBoot' in parts:
+        withdrawal = runpy.run_path(str(Path(__file__).with_name('p4-direct-audio.py')))['withdrawal']
+        boot=parts['DirectAudioBoot']
+        assert boot.common(approach).Volume>100 and boot.common(grip).Volume>100
+        unplug={'HeadAudioUSBLead','DirectAudioBoot'}
+        for shift in range(9):
+            probe=boot.copy()
+            probe.translate(V(shift,0,0))
+            lead=withdrawal(shift)
+            assert lead.isValid() and lead.common(probe).Volume<.0001
+            assert lead.distToShape(probe)[0]<.0001
+            clearance('USB audio withdrawal',probe,unplug)
+            clearance('USB audio cable during withdrawal',lead,unplug)
+    elif 'HubHostBoot' in parts or 'HubHostLead' in parts:
+        # Power off. Unplug only the dedicated upstream tail for direct UNO access.
+        # The overmold occupies the port in normal operation.
+        boot=parts['HubHostBoot']
+        assert boot.common(approach).Volume>100 and boot.common(grip).Volume>100
+        unplug={'HubHostLead','HubHostBoot'}
+        print('SERVICE disconnect and move clear at UNO',sorted(unplug),flush=True)
+        for shift in range(9):
+            probe=boot.copy()
+            probe.translate(V(shift,0,0))
+            clearance('UNO host withdrawal',probe,unplug)
+            curve=Part.BezierCurve()
+            lo,hi=19.86,69.
+            for _ in range(23):
+                mid=(lo+hi)/2
+                curve.setPoles([V(62,19,174),V(62,19,194),V((147+shift)/2,mid,193),
+                                V(85+shift,19.86,193),V(85+shift,19.86,212.5)])
+                if curve.toShape().Length<54:lo=mid
+                else:hi=mid
+            path=Part.Wire([curve.toShape()])
+            assert abs(path.Length-54)<.003
+            lead=path.makePipeShell([Part.Wire([Part.makeCircle(2.5,curve.value(0),curve.tangent(0)[0])])],True,False)
+            assert lead.isValid() and lead.common(probe).Volume<.0001
+            clearance('UNO host lead during withdrawal',lead,unplug)
+    clearance('head USB-C approach',approach,unplug)
+    clearance('head USB-C overmold',grip,unplug)
+for board, members, lift, side in [('BP03', tuple(n for n in ('Backplane','FuseEnvelope') if n in parts), 34, -90),
+                                    ('RC03', ('RoboticsCarrier',), 25, 90)]:
+    relay='K1' if board=='RC03' else None
+    if relay in parts:members=members+(relay,)
+    travel(board + ' lift', members, V(), V(0, 0, lift))
+    travel(board + ' slide', members, V(0, 0, lift), V(side, 0, 0))
+travel('SK01 with MC01', stock, V(), V(0, 70, 0))
+
+for screw in parts['SocketScrews'].Solids:
+    b = screw.BoundBox
+    x, y = b.Center.x, b.Center.y
+    direction = -1 if y > 50 else 1
+    seat = b.ZMin + 2.5 if direction < 0 else b.ZMax - 2.5
+    clearance('driver at %.2f %.2f' % (x, y), Part.makeCylinder(2.6, 50, V(x, y, seat),
+              V(0, 0, direction)), {'SocketScrews'} | release['RoboticsCarrier' if x>0 else 'Backplane'])
+if 'RearKeepers' in parts:
+    assert len(parts['SocketScrews'].Solids) == 8
+    assert len(parts['RearKeepers'].Solids) == 4
+    socket_mount = 'RearBridge' if 'RearBridge' in parts else 'LeftFrame'
+    assert parts[socket_mount].distToShape(parts['Socket'])[0] < .001
+    for screw in parts['RearKeepers'].Solids:
+        b = screw.BoundBox
+        clearance('rear driver', Part.makeCylinder(3.1, 55, V(b.Center.x, b.YMax, b.Center.z),
+                  V(0, 1, 0)), {'RearKeepers'} | guard)
+        clearance('rear screw pull', Part.makeCylinder(1.25, 10, V(b.Center.x, b.YMin, b.Center.z),
+                  V(0, 1, 0)), {'RearKeepers'} | guard)
+    # SK01 J2 plug remains with the moving stack, loose cable fed by hand.
+    clearance('IDC-20 seated', Part.makeBox(33.2, 13.3, 9.9, V(-30.1, 77, 50.62)), {'PlugSK'})
+    clearance('IDC-20 withdrawal', Part.makeBox(33.2, 83.3, 9.9, V(-30.1, 77, 50.62)),
+              stock | {'RearKeepers'} | control | guard)
+else:
+    assert len(parts['SocketScrews'].Solids) == 12
+
+if 'RearKeepers' in parts:
+    for x, length in [(-150, 72.89), (60.94, 65)]:
+        clearance('USB gauge', Part.makeBox(length, 10, 16, V(x, 71.1, 22.5)))
+else:
+    for x, length in [(-150, 64.39), (52.44, 70)]:
+        clearance('USB gauge', Part.makeBox(length, 16, 10, V(x, 73.8, 15.5)))
+# Match 2.54 mm single-row headers directly from KiCad solids.
+# Assembly XY minima identify labels only. Every matching solid gets a gauge.
+locations={
+    ('RoboticsCarrier',31.48,-44.27):'J2 system tap',
+    ('RoboticsCarrier',31.48,-32.77):'J3 I2C',
+    ('RoboticsCarrier',38.73,-35.27):'J4 SPI',
+    ('RoboticsCarrier',38.73,-51.77):'J5 PWM',
+    ('RoboticsCarrier',51.73,-51.77):'J6 home',
+    ('RoboticsCarrier',61.73,-51.77):'J7 fault',
+    ('Backplane',-85.57,-26.91):'J4 debug',
+    ('Backplane',-40.97,-31.99):'J5 I2C'
+}
+if supply or pair('Motor') or pair('Feed'):
+    assert loop == {'LinkLoop0','LinkLoop1'}, 'Incomplete CUT01 to RC.J7 fault pair'
+occupied=False
+for board, count in [('RoboticsCarrier', 6), ('Backplane', 2)]:
+    headers=[]
+    for solid in parts[board].Solids:
+        b=solid.BoundBox
+        if abs(min(b.XLength,b.YLength)-2.54) < .001 and b.ZLength > 10:
+            headers.append(b)
+            name = board + ' GPIO %.2f %.2f' % (b.XMin,b.YMin)
+            name += ' ' + locations.get((board,round(b.XMin,2),round(b.YMin,2)),'header')
+            first = len(failures)
+            # Include every installed harness, including any intended connections.
+            clearance(name, Part.makeBox(b.XLength+.5,b.YLength+.5,22,
+                                         V(b.XMin-.25,b.YMin-.25,b.ZMax+.01)),
+                      top_gpio_door if board=='RoboticsCarrier' else ())
+            if board=='RoboticsCarrier' and abs(b.XMin-61.73)<.01 and abs(b.YMin+51.77)<.01 and loop:
+                # RC.J7 is the fault input. Verify occupancy by both assigned wires
+                # and still flag any unrelated cable or solid above the contacts.
+                assert loop == {'LinkLoop0','LinkLoop1'}
+                for i in range(2):
+                    wire=doc.getObject('LinkLoop'+str(i))
+                    end=wire.PathCorners[-1]
+                    assert (end - V(63+2.54*i,-50.5,71)).Length < .001
+                    assert any(hit[1]==wire.Name for hit in failures[first:])
+                occupied=True
+                print('OCCUPIED RC.J7 fault', sorted(loop), flush=True)
+                failures[first:]=[hit for hit in failures[first:] if hit[1] not in loop]
+            elif len(failures)==first:
+                print('CLEAR installed',name,flush=True)
+    assert len(headers)==count,(board,len(headers))
+assert not loop or occupied,'No RC.J7 receptacle at the assigned fault wire positions'
+# Work from the two actual loaded 157 holders, retaining the half-mm tool clearance.
+for x in (-68.2,-55.3):
+    box=App.BoundBox()
+    loaded=[]
+    for solid in parts['Backplane'].Solids:
+        b=solid.optimalBoundingBox()
+        if abs(b.Center.x-x)<3.26 and abs(b.Center.y+53.95)<1.86 and b.ZMin>54:
+            loaded.append(solid)
+            box.add(b)
+    assert len(loaded)==5,(x,len(loaded))
+    gauge=Part.makeBox(box.XLength+1,box.YLength+1,55,V(box.XMin-.5,box.YMin-.5,box.ZMin+.01))
+    for solid in parts['Backplane'].Solids:
+        if not any(solid.isSame(q) for q in loaded):
+            assert gauge.common(solid).Volume<1e-6
+    clearance('fuse withdrawal',gauge,{'Backplane'} | release['Backplane'])
+if 'CutLoop' in parts:
+    travel('CUT01 rear slide', tuple(n for n in ('CutLoop','F601','K601') if n in parts), V(), V(0,45,0))
+    for screw in parts['CutMounts'].Solids:
+        b=screw.BoundBox
+        clearance('Cut driver',Part.makeCylinder(2.6,50,V(b.Center.x,b.YMax,b.Center.z),V(0,1,0)),{'CutMounts'} | release['CutLoop'])
+    assert len(parts['CutMounts'].Solids)==4
+for failure in failures:
+    print('BLOCKED', failure, flush=True)
+if failures and not App.GuiUp and os.environ.get('P4_BATCH')=='1':
+    os._exit(1)
+assert not failures, failures
+print('PASS service gauges', doc.FileName, flush=True)

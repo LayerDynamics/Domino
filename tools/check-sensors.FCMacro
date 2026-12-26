@@ -1,0 +1,106 @@
+"""Compare the exported Qwiic bus with dock contacts in assembly X order."""
+import FreeCAD as A,os,math,xml.etree.ElementTree as ET
+from pathlib import Path
+from itertools import combinations
+xml,=Path(os.environ['DOMINO_CHECK_DIR']).glob('connectors.*/system.xml')
+tree=ET.parse(xml)
+assert Path(tree.findtext('design/source')).resolve()==Path('electronics/DominoP4/DominoP4.kicad_sch').resolve()
+qt=['GND','3V3','SDA','SCL']
+dock=['GND','SDA','3V3','SCL','GND']
+expected={(ref,str(i)):'/Q_'+signal for ref in ('J1','J2','J3','J17','J18')
+          for i,signal in enumerate(qt if ref in ('J1','J2','J3') else dock,1)}
+def valid():
+    actual=[((p.get('ref'),p.get('pin')),net.get('name')) for net in tree.findall('nets/net')
+            for p in net.findall('node') if p.get('ref') in {r for r,_ in expected} or net.get('name') in expected.values()]
+    return sorted(actual)==sorted(expected.items())
+assert valid()
+for ref,i in expected:
+    p=tree.find(f"nets/net/node[@ref='{ref}'][@pin='{i}']")
+    p.set('ref','OPEN')
+    assert not valid()
+    p.set('ref',ref)
+for ref in ('J17','J18'):
+    pins=tree.findall(f"nets/net/node[@ref='{ref}']")
+    for p in pins:p.set('pin',str(6-int(p.get('pin'))))
+    assert not valid()
+    for p in pins:p.set('pin',str(6-int(p.get('pin'))))
+assert valid()
+swaps=0
+for ref in sorted({r for r,_ in expected}):
+    for a,b in combinations(tree.findall(f"nets/net/node[@ref='{ref}']"),2):
+        i,j=a.get('pin'),b.get('pin')
+        if expected[ref,i]==expected[ref,j]:continue
+        a.set('pin',j)
+        b.set('pin',i)
+        assert not valid()
+        a.set('pin',i)
+        b.set('pin',j)
+        swaps+=1
+assert valid()
+print(f'contacts_checked={len(expected)} KiCad sensors connector disconnected_rejected={len(expected)} reversed_rejected=2 swaps_rejected={swaps}',flush=True)
+for rev in ('wired','inlet','amplifier','vision-j1'):
+    d=A.openDocument(str(Path(f'mechanical/domino-p4-{rev}.FCStd').resolve()))
+    print('sensors connector',d.FileName,flush=True)
+    leads=[d.getObject('AuxLead'+str(i)).Shape for i in range(5)]
+    for tag in ('Base','Head'):
+        order=lambda s:s.optimalBoundingBox(False).Center.x
+        pads=sorted(d.getObject(tag+'Pads5413').Shape.Solids[3:],key=order)
+        pins=sorted(d.getObject(tag+'Pins5413').Shape.Solids[8:],key=order)
+        cups=sorted(d.getObject(tag+'Pins5413').Shape.Solids[3:8],key=order)
+        assert len(pads)==len(pins)==len(cups)==5
+        for i,(a,b) in enumerate(zip(pads,pins)):
+            assert [j for j,pin in enumerate(pins) if a.distToShape(pin)[0]<.001]==[i]
+            cup=cups[i]
+            assert abs(order(cup)-order(b))<.001
+            touching=[j for j,w in enumerate(leads) if w.distToShape(cup)[0]<.001]
+            print(tag,i+1,dock[i],touching,flush=True)
+            assert touching==[i]
+    gaps=[a.distToShape(b)[0] for a,b in combinations(leads,2)]
+    print(f'lead_pairs={len(gaps)} minimum_surface_gap_mm={min(gaps):.5f}',flush=True)
+    print('lead_lengths_mm' ,[round(w.Volume/(math.pi*.56**2),3) for w in leads],flush=True)
+    if hasattr(d,'VisionMounts'):
+        # Distances between outer housing surfaces are optimistic lower bounds.
+        # Select the inboard light port for the dock and the outer for chaining.
+        for label,a,b in [
+            ('head_to_light',d.HeadPins5413.Shape.Solids[5],d.Light.Shape.Solids[9]),
+            ('light_to_range',d.Light.Shape.Solids[8],d.ToF.Shape.Solids[26])]:
+            distance=a.distToShape(b)[0]
+            assert distance>0
+            print('branch_lower_bound_mm',label,round(distance,3),flush=True)
+    assert min(gaps)>0
+    if rev=='vision-j1':
+        # Local row directions follow the modeled keyed connectors.
+        def row(key,axis):
+            return sorted(d.getObject(key+'Copper').Shape.Solids,
+                          key=lambda t:t.CenterOfMass.dot(axis))
+        def unique(line,targets):
+            match,=[j for j,t in enumerate(targets,1) if line.distToShape(t)[0]<.001]
+            return str(match)
+        nets={(p.get('ref'),p.get('pin')):n.get('name') for n in tree.findall('nets/net')
+              for p in n.findall('node')}
+        Y,Z=A.Vector(0,1,0),A.Vector(0,0,1)
+        for tag,start,end,src,dst in [
+            ('Base',row('Host',Y),None,'J1','J17'),
+            ('Head',row('LightIn',Y),None,'J2','J18'),
+            ('Link',row('LightOut',-Y),row('RangeIn',-Z),'J2','J3')]:
+            if end is None:
+                end=sorted(d.getObject(tag+'Pads5413').Shape.Solids[3:],key=order)
+            seen=set()
+            for suffix in ('Ground','V33','Data','Clock'):
+                line=d.getObject(tag+('' if tag=='Link' else 'Feed')+suffix).Shape
+                a=unique(line,start)
+                if tag=='Link':
+                    b=unique(line,end)
+                else:
+                    tin=d.getObject(tag+'Tin'+suffix).Shape
+                    joint=d.getObject(tag+'Joint'+suffix).Shape
+                    assert line.distToShape(tin)[0]<.001 and tin.distToShape(joint)[0]<.001
+                    b=unique(joint,end)
+                assert nets[src,a]==nets[dst,b]
+                seen.add(nets[src,a])
+                print('sensor trace',src,a,dst,b,nets[src,a],flush=True)
+            assert seen==set(expected.values())
+    A.closeDocument(d.Name)
+assert not os.getenv('QT_TARGET') or Path(os.environ['QT_TARGET']).resolve()==Path('mechanical/inputs/domino-p4-vision-j1.FCStd').resolve()
+exec(Path('tools/check-qt-fit.FCMacro').read_text(),{})
+print('DONE sensors dock and vision-j1 modeled branches',flush=True)

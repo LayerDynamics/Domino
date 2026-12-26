@@ -1,0 +1,66 @@
+import FreeCAD as A,Part,os
+V=A.Vector
+d=A.openDocument(os.path.abspath(os.environ.get('P4_OUT','mechanical')+'/domino-p4-amplifier.FCStd'))
+moving=[d.BoardTray]+d.StackHardware.Group
+boards=[d.UNO,d.ASX00083]
+bolts=[d.TrayM3x8,d.TrayM3x001]
+fixed=[o for o in d.Objects if o.TypeId=='Part::Feature' and not o.Shape.isNull() and o not in moving+boards+bolts]
+hits=[]
+def check(s,objects,name):
+    for o in objects:
+        if s.BoundBox.intersect(o.Shape.BoundBox):
+            for t in o.Shape.Solids:
+                if s.BoundBox.intersect(t.BoundBox):
+                    vol=sum(abs(k.Volume) for k in s.common(t).Solids)
+                    if vol>.0001:hits.append((name,o.Name,round(vol,5)))
+for i,o in enumerate(moving):
+    check(o.Shape,moving[:i]+boards+fixed,o.Name)
+print('HITS',hits,flush=True)
+sweep=Part.makeBox(175,56.59,28.6,V(-201,-70.58,10))
+withdrawal=fixed
+if hasattr(d,'VisionMounts'):
+    ribbon=d.CSIFlexLoop
+    seated=sweep.common(ribbon.Shape).Volume
+    assert seated>1
+    # Only test the withdrawal volume after unplugging and holding the
+    # lower tail forward. Upper folds stay above the withdrawal volume.
+    tail=ribbon.Shape.common(Part.makeBox(50,40,30,V(-110,-95,9)))
+    assert tail.Volume>1
+    tail.translate(V(0,-7,0))
+    assert tail.common(sweep).Volume<.0001
+    withdrawal=[o for o in fixed if o!=ribbon]
+    check(tail,withdrawal+moving+boards,'parked')
+    print('CSI seated_overlap_mm3=%.4f parked_offset_mm=7'%seated,flush=True)
+check(sweep,withdrawal,'withdraw')
+for o in boards:
+    for t in o.Shape.Solids:
+        b=t.optimalBoundingBox(False)
+        if b.ZMax>38.6:
+            check(Part.makeBox(201+b.XMax,b.YLength,b.ZLength,V(-201,b.YMin,b.ZMin)),fixed,'tall')
+for x in (-90.2905,-43.4275):
+    check(Part.makeBox(6.5,39.5,45.99,V(x-3.25,-62.0713,-20)),moving+fixed+bolts,'header')
+check(Part.makeBox(20,17.7,11.76,V(-122.5,-39.993,27.62)),moving+fixed+bolts,'USB')
+print('HITS total',hits,flush=True)
+assert not hits
+assert all(o.Shape.isValid() and len(o.Shape.Solids)==1 for o in moving)
+areas=[]
+for key in ('LA','LB','RA','RB'):
+    bolt=getattr(d,'MtwoBolt'+key).Shape
+    nut=getattr(d,'MtwoNut'+key).Shape
+    shelf=getattr(d,'Shelf'+key).Shape
+    cap=getattr(d,'Keeper'+key).Shape
+    p=bolt.BoundBox.Center
+    assert 10.99<bolt.BoundBox.ZMin<nut.BoundBox.ZMin and bolt.distToShape(nut)[0]<1e-5
+    assert bolt.distToShape(cap)[0]<1e-5 and nut.distToShape(d.BoardTray.Shape)[0]<1e-5
+    for part,board,dz in [(d.BoardTray.Shape,d.ASX00083,1),(shelf,d.ASX00083,-1),(shelf,d.UNO,1),(cap,d.UNO,-1)]:
+        pad=part.common(Part.makeBox(18,5,28,V(p.x-9,p.y-2.5,9)))
+        pcb=board.Shape.Solids[0]
+        assert pad.distToShape(pcb)[0]<.00001,(key,board.Name)
+        pad.translate(V(0,0,dz*.01))
+        areas.append(round(pad.common(pcb).Volume/.01,3))
+    print('area',key,areas[-4:],flush=True)
+assert min(areas)>5
+check(sweep,bolts,'retained')
+assert len(hits)==2
+print('boards_fitted=2 contacts_checked=%d min_area_mm2=%.3f headers_clear=2 usb_depth_mm=20 collisions=0 retained_control=%d'%(len(areas),min(areas),len(hits)))
+print('PASS UNO Q tray withdrawal with cables disconnected and pan screws removed',d.FileName,flush=True)

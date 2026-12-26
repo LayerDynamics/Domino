@@ -1,0 +1,76 @@
+"""Fixed torso wiring from the power board to Pololu 2866, millimetres."""
+import FreeCAD as A,Part,os
+V=A.Vector
+root=os.path.abspath('mechanical')
+d=A.openDocument(root+'/domino-p4-drive-loom.FCStd')
+target=os.path.join(os.getenv('P4_OUT',root),'domino-p4-regulator-loom.FCStd')
+g=d.addObject('App::DocumentObjectGroup','RegulatorHarness')
+paths={}
+for i,y in enumerate((19,24,33,38)):
+    x=-31.2+2.7*i
+    lane=-70+4*i
+    X=33.54 if i<2 else 69.1
+    Y=-51.3 if i%2 else -56.29999
+    name=('VinLead','VinReturn','VoutLead','VoutReturn')[i]
+    top=65.795
+    start=V(-46.4,y,top)
+    end=V(X,Y,17.5748)
+    # Lift the outer pair above the inner pair before the first bend.
+    if i>=2:
+        x-=2.9
+        top+=3.2
+    pts=[V(start.x,y,top),V(x,y,top),V(x,lane,top),V(X,lane,top),V(X,lane,54)]
+    edges=[]
+    last=start
+    for a,b,c in zip(pts,pts[1:],pts[2:]):
+        u=(a-b).normalize()
+        v=(c-b).normalize()
+        assert (b+u*8-last).dot(u)<0
+        if not edges and i>=2:
+            end_ramp=b+u*8
+            delta=end_ramp-start
+            radius=delta.dot(delta)/(4*delta.z)
+            assert radius>=8
+            mid=start+delta*.5
+            dx=delta.x/4
+            offset=V(dx,0,radius-(radius**2-dx**2)**.5)
+            edges.extend([Part.Arc(start,start+offset,mid).toShape(),
+                          Part.Arc(mid,end_ramp-offset,end_ramp).toShape()])
+        else:
+            edges.append(Part.makeLine(last,b+u*8))
+        edges.extend([Part.Arc(b+u*8,b+(u+v)*8*(1-2**-.5),b+v*8).toShape()])
+        last=b+v*8
+    curve=Part.BezierCurve()
+    curve.setPoles([last,last-V(0,0,15),end+V(0,0,15),end])
+    edges.append(curve.toShape())
+    path=Part.Wire(edges)
+    wire=path.makePipeShell([Part.Wire([Part.makeCircle(1.2,start,V(1,0,0))])],True,False)
+    o=d.addObject('Part::Feature',name)
+    o.Shape=wire
+    o.Label=f'J{502+i//2}.{1+i%2} to J{414+i//2}.{1+i%2}'
+    o.addProperty('App::PropertyLength','RouteLength','Harness')
+    o.RouteLength=path.Length
+    paths[name]=(start,end)
+    g.addObject(o)
+    print(o.Label,path.Length,flush=True)
+d.recompute()
+def inspect(d):
+    hits=[]
+    for w in d.RegulatorHarness.Group:
+        assert w.Shape.isValid() and len(w.Shape.Solids)==1
+        for other in d.Objects:
+            if other.TypeId!='Part::Feature' or other.Name==w.Name:continue
+            if w.Shape.BoundBox.intersect(other.Shape.BoundBox):
+                vol=sum(abs(s.Volume) for s in w.Shape.common(other.Shape).Solids)
+                if vol>.001:hits.append((w.Name,other.Name,round(vol,3)))
+        for point in paths[w.Name]:
+            assert w.Shape.distToShape(Part.Vertex(point))[0]<.001
+    print('hits',hits,flush=True)
+    assert not hits
+inspect(d)
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+inspect(d)
+A.closeDocument(d.Name)
+print('PASS regulator',target,flush=True)

@@ -1,0 +1,51 @@
+"""Create an isolated power packaging study from the keyed HeadA fit trial."""
+import FreeCAD as A, Part, os, runpy, traceback
+from pathlib import Path
+V=A.Vector
+
+def build():
+    src=Path(os.environ['P4_MODEL']).resolve()
+    dst=Path(os.environ['OP']).resolve()/'Power51.FCStd'
+    assert not dst.exists() and Path.cwd() not in dst.parents
+    doc=A.openDocument(str(src))
+    assert doc.HeadBoard and len(doc.HeadBoard.Shape.Solids)==36
+    assert 'GH5' in doc.HeadMicLLead.Label and not doc.getObject('Panel51')
+    def reserve(name,shape,description):
+        obj=doc.addObject('Part::Feature', name)
+        obj.Label=description+' (Q0 envelope)'
+        obj.Shape=shape
+        return obj
+    # Full board plus component volumes. Positive retention and terminations pending.
+    panel=Part.makeBox(30,24,12,V(-16,-22,151))
+    for j in (-1,0,1):
+        panel=panel.fuse(Part.makeBox(.64,.64,6,V(-.32,-16+j*2.54-.32,163)))
+    doc.HeadPackaging.addObject(reserve('Panel51',panel,'Panel51 protected J52'))
+    reserve('Motor51',Part.makeBox(48,32,18,V(-53,-40,14)),'K701 and local converter')
+    reserve('Startup51',Part.makeBox(32,24,12,V(-66,39,32)),'Audio and head startup protection')
+    make=runpy.run_path(str(Path('tools/p4-dsi-power.py')))['make']
+    pieces,lengths=make(protected=True)
+    cable=doc.DSIPower
+    cable.Shape=Part.makeCompound(pieces)
+    cable.FreeWireLengths=lengths
+    cable.Label='DSI power | Panel51 J52 | MX1.25 kit lead | nominal'
+    cable.Pinout='J52.1 +5V, J52.2 vacant, J52.3 return. No JSPI connection.'
+    doc.recompute()
+    doc.saveAs(str(dst))
+    A.closeDocument(doc.Name)
+    doc=A.openDocument(str(dst))
+    for name in ('Panel51','Motor51','Startup51','DSIPower'):
+        s=doc.getObject(name).Shape
+        assert s.isValid()
+        print(name,s.optimalBoundingBox(False),flush=True)
+        for o in doc.Objects:
+            if o.TypeId!='Part::Feature' or not o.Visibility or o.Name==name or not o.Shape.BoundBox.intersect(s.BoundBox):continue
+            vol=sum(abs(t.Volume) for t in s.common(o.Shape).Solids)
+            if vol>1e-6:raise ValueError((name,o.Name,vol))
+    assert doc.DSIPower.Shape.distToShape(doc.Panel51.Shape)[0]<1e-5
+    assert doc.DSIPower.Shape.distToShape(doc.UNO.Shape)[0]>.5
+    print('PASS Power51 packaging',dst,flush=True)
+
+try:build()
+except Exception:
+    traceback.print_exc()
+    os._exit(1)

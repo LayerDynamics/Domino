@@ -1,0 +1,36 @@
+Refs,Value,Footprint
+C201,47u 10V X5R,Capacitor_SMD:C_1206_3216Metric
+C202,10u 16V X7R,Capacitor_SMD:C_0805_2012Metric
+C203,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+C204,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+C205,100n 16V X7R,Capacitor_SMD:C_0603_1608Metric
+H201,M2,MountingHole:MountingHole_2.2mm_M2
+H202,M2,MountingHole:MountingHole_2.2mm_M2
+J201,JMISC MI2S0,Connector_JST:JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical
+J202,MIC L,Connector_JST:JST_GH_BM05B-GHS-TBT_1x05-1MP_P1.25mm_Vertical
+J203,MIC R,Connector_JST:JST_GH_BM05B-GHS-TBT_1x05-1MP_P1.25mm_Vertical
+J204,AMP,Connector_JST:JST_PH_B5B-PH-K_1x05_P2.00mm_Vertical
+J205,F1 5V,Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical
+J206,282834-2,Head:TE_282834-2_Edge
+J207,XT30PW-F,Connector_Domino:XT30PW-F_1x02_Edge
+R201,33R 1%,Resistor_SMD:R_0603_1608Metric
+R202,33R 1%,Resistor_SMD:R_0603_1608Metric
+R203,33R 1%,Resistor_SMD:R_0603_1608Metric
+R204,33R 1%,Resistor_SMD:R_0603_1608Metric
+R205,33R 1%,Resistor_SMD:R_0603_1608Metric
+R206,33R 1%,Resistor_SMD:R_0603_1608Metric
+U201,ISO6540F,Package_SO:SSOP-16_3.9x4.9mm_P0.635mm
+J208,ADC 3V3,Connector_JST:JST_SH_BM04B-SRSS-TB_1x04-1MP_P1.00mm_Vertical
+J209,PANEL SENSE,Connector_JST:JST_SH_BM02B-SRSS-TB_1x02-1MP_P1.00mm_Vertical
+U202,INA500CIDCKR,Package_TO_SOT_SMD:SOT-363_SC-70-6
+C206,100n,Capacitor_SMD:C_0402_1005Metric
+R209,2.2k,Resistor_SMD:R_0402_1005Metric
+C208,10n,Capacitor_SMD:C_0402_1005Metric
+U203,INA500CIDCKR,Package_TO_SOT_SMD:SOT-363_SC-70-6
+C207,100n,Capacitor_SMD:C_0402_1005Metric
+R210,2.2k,Resistor_SMD:R_0402_1005Metric
+C209,10n,Capacitor_SMD:C_0402_1005Metric
+R207,100k 0.1%,Resistor_SMD:R_0402_1005Metric
+TP201,VIN+,TestPoint:TestPoint_Pad_D1.0mm
+R208,100k 0.1%,Resistor_SMD:R_0402_1005Metric
+TP202,VIN-,TestPoint:TestPoint_Pad_D1.0mm

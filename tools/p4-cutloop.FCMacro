@@ -1,0 +1,89 @@
+"""External CutLoop station. Run only as a separate FreeCAD batch process."""
+import os,sys,traceback,contextlib,math
+from pathlib import Path
+import FreeCAD as A, Part
+if os.environ.get('P4_BATCH')!='1':raise RuntimeError('Use isolated batch process')
+V=A.Vector
+E=Path(os.environ['P4_ECAD'])
+out=Path(os.environ['P4_OUT'])
+def c(x,y,z,r,h):return Part.makeCylinder(r,h,V(x,y,z))
+def box(x,y,z,w,l,h,r=0):
+    b=Part.makeBox(w,l,h,V(x-w/2,y-l/2,z))
+    return b.makeFillet(r,[e for e in b.Edges if e.BoundBox.ZLength>h-.01]) if r else b
+def hexagon(x,y,z,af,h):
+    pts=[V(x+af/math.sqrt(3)*math.cos(i*math.pi/3),y+af/math.sqrt(3)*math.sin(i*math.pi/3),z) for i in range(6)]
+    return Part.Face(Part.makePolygon(pts+[pts[0]])).extrude(V(0,0,h))
+def build():
+    d=A.newDocument('CutLoopStation')
+    def add(name,shape,color,label):
+        assert shape.isValid() and shape.Volume>0,name
+        o=d.addObject('Part::Feature',name);o.Shape=shape;o.Label=label
+        if A.GuiUp:o.ViewObject.ShapeColor=color;o.ViewObject.LineWidth=1
+        return o
+    board=Part.read(str(E/'CutLoop.step'))
+    board.translate(V(-82,73,11))
+    assert abs(board.BoundBox.XLength-64)<.01 and abs(board.BoundBox.YLength-46)<.01
+    add('CutLoop',board,(.09,.42,.32),'CutLoop • 64 × 46 mm')
+    add('F601',box(-25,8,12.51,6.4,3.3,3.5),(.97,.60,.14),'F601 • clearance allowance only')
+    shell=box(0,0,0,160,100,87,10).cut(box(0,0,4,154,94,85,7))
+    shell=shell.cut(Part.makeCylinder(8.1,8,V(0,-53,20),V(0,1,0)))
+    lid=box(0,0,87,160,100,3,10)
+    screws=[];nuts=[];lidfix=[];inserts=[]
+    for sign in (-1,1):
+        for end in (-1,1):
+            x,y=28.5*sign,19.5*end
+            shell=shell.fuse(c(x,y,4,3.1,7)).cut(c(x,y,-1,1.45,13)).cut(hexagon(x,y,-1,5.4,3.25))
+            screws.append(c(x,y,.51,1.25,12).fuse(c(x,y,12.51,2.25,2.5)).cut(hexagon(x,y,13.66,2,2)))
+            nuts.append(hexagon(x,y,.25,5,2).cut(c(x,y,0,1.25,3)))
+            x,y=72*sign,42*end
+            shell=shell.fuse(c(x,y,4,6.2,83)).cut(c(x,y,78,2.35,10))
+            lid=lid.cut(c(x,y,86,1.7,5))
+            inserts.append(c(x,y,81.5,2.3,5.5).cut(c(x,y,81,1.5,7)))
+            lidfix.append(c(x,y,82,1.5,8).fuse(c(x,y,90,2.75,3)).cut(hexagon(x,y,91.5,2.5,2)))
+        x=54*sign
+        lid=lid.cut(c(x,0,86,11.15,5))
+        body=box(x,0,17,38,40,70,3).fuse(c(x,0,87,11,3))
+        add('PanelReserve',body,(.36,.39,.44),('S601' if sign<0 else 'S602')+' • switch and contacts allowance')
+    shell=shell.removeSplitter()
+    assert len(shell.Solids)==1 and len(lid.Solids)==1
+    add('StationBase',shell,(.24,.29,.33),'Station case • Ø16.2 cable entry')
+    add('StationLid',lid,(.93,.70,.18),'Panel • 3 mm, two Ø22.3 holes')
+    add('PCBHardware',Part.makeCompound(screws+nuts),(.60,.63,.65),'M2.5 × 12 and captive nut envelopes')
+    add('LidHardware',Part.makeCompound(lidfix+inserts),(.49,.52,.54),'M3 × 8 and insert envelopes')
+    add('StopOperator',c(-54,0,90,15,6).fuse(c(-54,0,96,11,9)).fuse(c(-54,0,105,20,16)),(.87,.10,.07),'S601 • A22E-M-01 operator allowance')
+    add('ResetGuard',c(54,0,90,15.5,12).cut(c(54,0,92,12.5,11)),(.16,.21,.24),'S602 • guard allowance')
+    add('ResetOperator',c(54,0,92,11,7),(.06,.70,.32),'S602 • A22NN-BGM-NGA-G102-NN allowance')
+    d.recompute()
+    if A.GuiUp:
+        import FreeCADGui as G
+        v=G.activeDocument().activeView();v.viewAxonometric();v.fitAll();G.updateGui()
+    target=out/'CutLoopStation.FCStd'
+    d.saveAs(str(target));A.closeDocument(d.Name);d=A.openDocument(str(target))
+    parts=[o for o in d.Objects if o.TypeId=='Part::Feature']
+    for i,o in enumerate(parts):
+        assert o.Shape.isValid()
+        for b in parts[:i]:
+            if o.Shape.BoundBox.intersect(b.Shape.BoundBox):
+                vol=o.Shape.common(b.Shape).Volume
+                assert vol<.0001,(o.Name,b.Name,vol)
+    for n in ('PanelReserve','PanelReserve001'):
+        print(n,'clearance to board',d.CutLoop.Shape.distToShape(d.getObject(n).Shape)[0])
+    Part.export(parts,str(out/'CutLoopStation.step'))
+    d.StationBase.Shape.exportStep(str(out/'CutLoopBase.step'))
+    d.StationLid.Shape.exportStep(str(out/'CutLoopLid.step'))
+    imported=Part.read(str(out/'CutLoopStation.step'))
+    assert imported.isValid()
+    print('PASS CutLoopStation',len(parts),len(imported.Solids),imported.BoundBox)
+    if A.GuiUp:
+        v=G.activeDocument().activeView();v.viewAxonometric();v.fitAll();G.updateGui()
+        v.saveImage(str(E/'station.png'),1100,850,'Current')
+        for o in parts:
+            if o.Name not in ['CutLoop','StationBase','F601','PCBHardware']:o.Visibility=False
+        v.viewTop();v.fitAll();G.updateGui();v.saveImage(str(E/'opened.png'),1100,850,'Current')
+try:
+    with open(E/'station.log','w') as f,contextlib.redirect_stdout(f):build()
+except BaseException:
+    with open(E/'station.log','a') as f:traceback.print_exc(file=f)
+    if A.GuiUp:os._exit(1)
+    raise
+if A.GuiUp:os._exit(0)

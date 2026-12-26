@@ -1,0 +1,79 @@
+"""Inspect saved lead end faces against KiCad placements and MKDS openings."""
+import os,csv,FreeCAD as App
+V=App.Vector
+target = (os.getenv('P4_MODEL', 'mechanical/domino-p4-amplifier.FCStd')
+          if os.getenv('P4_INSTALLED') == '1' else 'mechanical/domino-p4-drive-loom.FCStd')
+d=App.openDocument(os.path.abspath(target))
+def openings(board,ref):
+    with open(os.path.join(os.environ['DOMINO_CHECK_DIR'],board+'-pos.csv')) as f:
+        row,=[r for r in csv.DictReader(f) if r['Ref']==ref]
+    assert row['Package']=='TerminalBlock_Phoenix_MKDS-1,5-2_1x02_P5.00mm_Horizontal'
+    assert row['Side']=='top' and float(row['Rot'])==0
+    pts=[]
+    for pin in range(2):
+        x=float(row['PosX'])-100+5*pin
+        y=float(row['PosY'])+100-4.6
+        pt=V(-75-y,1+x,65.795) if board=='Power' else V(52+x,58+y,23.795)
+        assert any((loop.optimalBoundingBox(False).Center-pt).Length<.01
+                   for face in d.getObject(board+'Board').Shape.Faces if len(face.Wires)>1
+                   for loop in face.Wires)
+        pts.append(pt)
+    return pts
+src= openings('Power','J504')
+dst= openings('Torso','J101')
+for index,wire in enumerate([d.DrivePositive,d.DriveReturn]):
+    ends=[f.CenterOfMass for f in wire.Shape.Faces if f.Surface.__class__.__name__=='Plane']
+    assert len(ends)==2 and len(wire.Shape.Solids)==1 and wire.Shape.isValid()
+    def error(p):
+        return min((e-p).Length for e in ends)
+    assert error(src[index])<.01 and error(dst[1-index])<.01 and error(dst[index])>4.9
+    print(wire.Name,'J504',index+1,'J101',2-index,'offset_mm',max(error(src[index]),error(dst[1-index])),flush=True)
+print('PASS KiCad drive connector ends_checked=4 straight_through_rejected=2 poses_checked=1',flush=True)
+
+if os.getenv('P4_INSTALLED')=='1':
+    contacts={f'J{ref}.{i}':pt for ref in range(501,506)
+              for i,pt in enumerate(openings('Power',f'J{ref}'),1)}
+    ends=[(obj.Name,f.CenterOfMass) for obj in d.Objects if hasattr(obj,'RouteLength')
+          for f in obj.Shape.Faces if f.Surface.__class__.__name__=='Plane']
+    # The jackets stop outside J505. Check the exposed 7 mm core
+    # against its actual opening and require the full physical chain.
+    for i,pt in enumerate(openings('Power','J505'),1):
+        tip=d.getObject('MKCore'+str(i))
+        wire=d.getObject('AmpWire'+str(i))
+        socket=d.getObject('PHContact'+str(i))
+        core=d.getObject('PHCore'+str(i))
+        import Part
+        assert tip.Shape.isInside(pt,1e-6,False)
+        assert not tip.Shape.isInside(contacts['J505.'+str(3-i)],1e-6,False)
+        chain=[d.PowerBoard,tip,wire,core,socket,d.HeadBoard]
+        for a,b in zip(chain,chain[1:]):
+            gap=a.Shape.distToShape(b.Shape)[0]
+            print('connector gap_mm',a.Name,b.Name,gap,flush=True)
+            assert gap<.001
+        assert socket.Shape.distToShape(d.PHR2.Shape)[0]<.001
+        assert socket.Shape.distToShape(Part.Vertex(V(-54+2*i+.25,38,194)))[0]<.001
+        for cap in [d.AmpHeadCap,d.AmpBaseCap]:
+            assert wire.Shape.distToShape(cap.Shape)[0]<.001
+        ends.append((tip.Name,pt))
+    def occupied(points):
+        result={}
+        for key,pos in contacts.items():
+            hits=[name for name,pt in points if (pos-pt).Length<.001]
+            if len(hits)>1:raise ValueError(('duplicate terminal',key,hits))
+            if hits:result[key]=hits[0]
+        return result
+    wired=occupied(ends)
+    for i in ('1','2'):
+        assert wired.get('J501.'+i)=='InputLead'+i
+        lug=d.getObject('LugFillet'+i).Shape
+        assert lug.distToShape(d.PowerJack.Shape)[0]<.001
+        assert lug.distToShape(d.getObject('BareEnd'+i).Shape)[0]<.001
+    for key,lead in wired.items():
+        assert key not in occupied([(name,pt) for name,pt in ends if name!=lead])
+    missing=sorted(set(contacts)-set(wired))
+    print('power connector',d.FileName,'occupied=',wired,flush=True)
+    print(f'contacts_checked={len(contacts)} routed={len(wired)} disconnected={missing}',flush=True)
+    if missing and os.getenv('P4_REQUIRE_COMPLETE')=='1':
+        raise ValueError(('incomplete installed harness',missing))
+    print('Completed installed terminal inventory',flush=True)
+App.closeDocument(d.Name)

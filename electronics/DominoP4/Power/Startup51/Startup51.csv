@@ -1,0 +1,35 @@
+Refs,Value,Footprint,Selection,Schematic value
+C801,100n,Capacitor_SMD:C_0603_1608Metric,design BOM,100n
+C802,2n7 C0G,Capacitor_SMD:C_0603_1608Metric,design BOM,2n7 C0G
+C803,1u,Capacitor_SMD:C_0603_1608Metric,design BOM,1u
+C804,3n9 C0G,Capacitor_SMD:C_0603_1608Metric,design BOM,3n9 C0G
+C805,1u,Capacitor_SMD:C_0603_1608Metric,design BOM,1u
+C811,100n,Capacitor_SMD:C_0603_1608Metric,design BOM,100n
+C812,2n7 C0G,Capacitor_SMD:C_0603_1608Metric,design BOM,2n7 C0G
+C813,1u,Capacitor_SMD:C_0603_1608Metric,design BOM,1u
+C814,3n9 C0G,Capacitor_SMD:C_0603_1608Metric,design BOM,3n9 C0G
+C815,1u,Capacitor_SMD:C_0603_1608Metric,design BOM,1u
+H801,M2,MountingHole:MountingHole_2.2mm_M2,mounting feature,M2
+H802,M2,MountingHole:MountingHole_2.2mm_M2,mounting feature,M2
+J801,282834-2,Startup51:TE_282834-2_Edge,design BOM,12V_IN
+J802,282834-2,Startup51:TE_282834-2_Edge,design BOM,12V_OUT
+J803,282834-2,Startup51:TE_282834-2_Edge,design BOM,12V_IN
+J804,282834-2,Startup51:TE_282834-2_Edge,design BOM,12V_OUT
+R801,75k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,75k 0.1%
+R802,10k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,10k 0.1%
+R803,105k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,105k 0.1%
+R804,10k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,10k 0.1%
+R805,920 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,920 0.1%
+R806,68k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,68k 0.1%
+R807,10k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,10k 0.1%
+R811,75k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,75k 0.1%
+R812,10k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,10k 0.1%
+R813,105k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,105k 0.1%
+R814,10k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,10k 0.1%
+R815,1820 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,1820 0.1%
+R816,68k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,68k 0.1%
+R817,10k 0.1%,Resistor_SMD:R_0402_1005Metric,design BOM,10k 0.1%
+U801,TPS259470LRPWR,Startup51:TI_RPW0010A,design BOM,TPS259470LRPWR
+U802,TPS259470LRPWR,Startup51:TI_RPW0010A,design BOM,TPS259470LRPWR
+U803,TPS22811LRPWR,Startup51:TI_RPW0010A,design BOM,TPS22811LRPWR
+U804,TPS22811LRPWR,Startup51:TI_RPW0010A,design BOM,TPS22811LRPWR

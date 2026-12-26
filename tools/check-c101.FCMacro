@@ -1,0 +1,21 @@
+"""Panasonic EEUFR1A471 nominal installed body. See electronics/DominoP4/BOM.csv.
+Run from repository root. Enlarged body is a sensitivity check only.
+"""
+import FreeCAD as A, Part, os
+for rev in ('boards','amplifier'):
+    d=A.openDocument(os.path.abspath('mechanical/domino-p4-'+rev+'.FCStd'))
+    solids=d.TorsoBoard.Shape.Solids
+    i,=[k for k,s in enumerate(solids) if abs(s.optimalBoundingBox(False).XLength-8)<.01 and abs(s.optimalBoundingBox(False).YLength-8)<.01]
+    b=solids.pop(i).optimalBoundingBox(False)
+    pcb,=[s for s in solids if s.BoundBox.XLength>23]
+    base=pcb.optimalBoundingBox(False).ZMax
+    print('C101',rev,'library_top_mm',b.ZMax,'nominal_top_mm',base+11.5,flush=True)
+    others=[('TorsoBoard'+str(k),s) for k,s in enumerate(solids) if s is not pcb]
+    others.extend((o.Name,o.Shape) for o in d.Objects if o.TypeId=='Part::Feature' and o!=d.TorsoBoard)
+    for dia,h in [(8,11.5),(8.5,13.085)]:
+        body=Part.makeCylinder(dia/2,h,A.Vector(b.Center.x,b.Center.y,base))
+        near=[(body.distToShape(s)[0],n) for n,s in others if s.BoundBox.intersect(A.BoundBox(50,35,10,76,61,45))]
+        print('C101 diameter_mm',dia,'height_mm',h,'nearest_mm',min(near),flush=True)
+        if dia==8:assert min(near)[0]>.001
+    A.closeDocument(d.Name)
+print('PASS C101 nominal only',flush=True)

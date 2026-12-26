@@ -1,0 +1,29 @@
+"""Export actual contact sections through maximum supplier interference, in assembly coordinates."""
+import FreeCAD as A, Part, os, hashlib
+from pathlib import Path
+V=A.Vector
+src=Path(os.environ['P4_MODEL'])
+d=A.openDocument(str(src))
+out=Path(os.environ['P4_OUT'])/'ConnectorSections.FCStd'
+sections=A.newDocument('ConnectorSections')
+for raw,plug in [(d.HDMIElbowAllowance,d.HDMISeated),(d.USBElbowAllowance,d.TouchSeated)]:
+    collision=raw.Shape.common(d.Waveshare.Shape)
+    piece=max(collision.Solids,key=lambda a:a.Volume)
+    y=piece.CenterOfMass.y
+    plane=Part.makePlane(500,500,V(-200,y,400),V(0,1,0),V(1,0,0))
+    print(raw.Name,'overlap volume',collision.Volume,'Y',y,flush=True)
+    for name,s in [('Conflict',collision),('Plug',plug.Shape),('Socket',d.DisplaySeated.Shape)]:
+        o=sections.addObject('Part::Feature',raw.Name+name)
+        o.Shape=plane.common(s)
+        assert o.Shape.Area>0,(o.Name,o.Shape.Area)
+        o.addProperty('App::PropertyString','SourceSHA256').SourceSHA256=hashlib.sha256(src.read_bytes()).hexdigest()
+    assert plug.Shape.common(d.DisplaySeated.Shape).Volume<.00001
+sections.recompute()
+sections.saveAs(str(out))
+A.closeDocument(sections.Name)
+sections=A.openDocument(str(out))
+assert len(sections.Objects)==6
+for o in sections.Objects:
+    assert o.Shape.isValid() and o.Shape.Area>0
+    print(o.Name,o.Shape.Area,flush=True)
+print('PASS reopened sections',flush=True)

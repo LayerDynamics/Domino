@@ -1,0 +1,35 @@
+import FreeCAD as A,Part,os,traceback,hashlib
+from pathlib import Path
+try:
+ p=Path(os.environ['OP'])
+ m=Path('mechanical/domino-p4-electronics.FCStd').resolve()
+ baseline=hashlib.sha256(m.read_bytes()).hexdigest()
+ assert p.resolve().is_relative_to(Path(os.environ.get("DOMINO_HOME", Path.home() / ".domino")).expanduser().resolve())
+ import runpy,json
+ inventory=runpy.run_path(str(Path('tools/p4-board-inventory.py').resolve()))
+ config=json.loads(inventory['MANIFEST'].read_text())
+ name,xyz,ypr=config['installed']['DominoP4/Head/OptionA/HeadAKeyed']
+ d=A.openDocument(str(m))
+ f=d.getObject(name)
+ s=Part.read(str(p/'candidate.step'))
+ # The documented KiCad export shifts the origin from (0,0) to (100,100) mm.
+ r=A.Rotation(*ypr)
+ s.Placement=A.Placement(A.Vector(*xyz)+r.multVec(A.Vector(100,-100,0)),r)
+ inventory['compare'](s,f.Shape)
+ f.Shape=s
+ d.recompute()
+ out=p/'Head-OptionA-fit.FCStd'
+ assert not out.exists()
+ d.saveAs(str(out))
+ A.closeDocument(d.Name)
+ d=A.openDocument(str(out));s=d.HeadBoard.Shape
+ print('REOPEN',s.optimalBoundingBox(False),len(s.Solids),s.isValid(),flush=True)
+ assert s.isValid() and len(s.Solids)==36
+ for o in d.Objects:
+  if o.Name=='HeadBoard' or o.TypeId!='Part::Feature' or o.Shape.isNull() or not s.BoundBox.intersect(o.Shape.BoundBox):continue
+  vol=sum(abs(c.Volume) for c in s.common(o.Shape).Solids)
+  if vol>1e-6:raise ValueError(('HeadBoard hit',o.Name,vol))
+ assert hashlib.sha256(m.read_bytes()).hexdigest()==baseline
+ print('DONE',flush=True);A.closeDocument(d.Name)
+except:
+ traceback.print_exc();os._exit(1)

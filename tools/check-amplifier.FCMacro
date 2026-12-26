@@ -1,0 +1,46 @@
+"""Reopen the installed P4 amplifier assembly. Check unplug direction and support."""
+import FreeCAD as A, Part, os
+V=A.Vector
+filename=os.path.abspath(os.getenv('P4_MODEL','mechanical/domino-p4-amplifier.FCStd'))
+d=A.openDocument(filename)
+print('J505 J13 J205',filename,flush=True)
+def hits(obj, exclusions):
+    for other in d.Objects:
+        if other.TypeId!='Part::Feature' or other.Name in exclusions:continue
+        if not obj.BoundBox.intersect(other.Shape.BoundBox):continue
+        for solid in other.Shape.Solids:
+            if obj.BoundBox.intersect(solid.BoundBox) and obj.common(solid).Volume>.001:
+                yield other.Name
+for name in ['Wrap','Bonnet','MediaCombFront','MediaCombRear']:
+    shape=d.getObject(name).Shape
+    assert shape.isValid() and len(shape.Solids)==1
+for tag,y,z,wall in [('Base',83,62.2,d.Wrap),('Head',41,157.9,d.Bonnet)]:
+    block=Part.makeBox(11,18,8.6,V(-3,y,z)).common(wall.Shape)
+    bad=list(hits(block,[wall.Name]))
+    print('anchor',tag,'conflicts',bad,flush=True)
+    assert not bad
+    cap=d.getObject('Amp'+tag+'Cap')
+    assert abs(cap.Shape.distToShape(wall.Shape)[0]-.12)<.001
+    for j in range(2):
+        bolt=d.getObject('Amp'+tag+'Bolt'+str(j))
+        assert bolt.Shape.distToShape(cap.Shape)[0]<.001
+        # Material outside the pilot at the end of thread engagement.
+        assert wall.Shape.isInside(V(1.2,y+4,z+2.2+j*4.2),1e-6,False)
+    print('seated',tag,flush=True)
+# Rigid plug draw only. Flexible tails must first be released and dressed away.
+moving=[d.PHR2,d.PHContact1,d.PHContact2,d.PHCore1,d.PHCore2]
+ignore=[o.Name for o in moving]+['AmpWire1','AmpWire2']
+for step in range(13):
+    for obj in moving:
+        s=obj.Shape.copy()
+        s.translate(V(0,-step*.5,0))
+        bad=list(hits(s,ignore))
+        assert not bad,(obj.Name,step,bad)
+        if step==12:
+            assert s.distToShape(d.HeadBoard.Shape)[0]>.1
+print('draw_steps=13 disconnected_mm=6',flush=True)
+for w in (d.AmpWire1,d.AmpWire2):
+    print(w.Label,w.RouteLength,flush=True)
+    assert w.Shape.isValid() and len(w.Shape.Solids)==1
+print('PASS J505 J205 rigid draw only',flush=True)
+A.closeDocument(d.Name)

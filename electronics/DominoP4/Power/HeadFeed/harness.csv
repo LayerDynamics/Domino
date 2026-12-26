@@ -1,0 +1,10 @@
+from,to,function,wire,stranded_mm2
+Split.POS_T,FT.in,torso source positive,16 AWG orange,
+FT.out,J501.1,torso protected positive,16 AWG orange to 18 AWG red,
+Split.RET_T,J501.2,torso return,16 AWG black to 18 AWG black,
+Split.POS_M,FM.in,motor source positive,16 AWG orange,
+FM.out,J702.2,motor protected positive,16 AWG orange to 18 AWG yellow,
+Split.RET_M,J702.1,motor return,16 AWG black to 18 AWG black,
+Split.POS_H,FH.in,head source positive,16 AWG orange,
+FH.out,J801.2,head protected positive,16 AWG orange to flexible stranded orange,0.75
+Split.RET_H,J801.1,head return,16 AWG blue to flexible stranded blue,0.75

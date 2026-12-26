@@ -1,0 +1,102 @@
+"""P4 J505 to removable J13 at J205. All coordinates in mm, upright."""
+import os,FreeCAD as A,Part
+V=A.Vector
+Y=V(0,1,0)
+X=V(1,0,0)
+root=os.path.abspath('mechanical')
+target=os.path.join(os.getenv('P4_OUT',root),'domino-p4-amplifier.FCStd')
+d=A.openDocument(root+'/domino-p4-input-pair.FCStd')
+g=d.addObject('App::DocumentObjectGroup','AmplifierHarness')
+def add(name,s,label):
+    assert s.isValid() and len(s.Solids)==1,(name,len(s.Solids))
+    w=d.addObject('Part::Feature',name)
+    w.Shape=s
+    w.Label=label
+    g.addObject(w)
+    return w
+def box(x,y,z,a,b,c):return Part.makeBox(a,b,c,V(x,y,z))
+def cyl(x,y,z,r,h):return Part.makeCylinder(r,h,V(x,y,z),Y)
+def curve(*points):
+    c=Part.BezierCurve()
+    c.setPoles(list(points))
+    return c.toShape()
+line=Part.makeLine
+# PHR-2 reconstructed from JST PH drawing and installed header section.
+housing=box(-53.9,33.49,191.45,5.8,2.75,4.5).fuse(box(-53.35,36.24,192.1,4.7,4.1,2.9))
+housing=housing.fuse(box(-51.36,36.2,194.9,.72,3.8,.68))
+for i,(x,y,z,p) in enumerate([(3.95,57,75.6,-52),(5.65,62,79,-50)],1):
+    housing=housing.cut(box(p-.82,33,192.86,1.64,8,2.0))
+    stop=box(p-.83,39.79,192.85,1.66,.55,2.02).cut(box(p-.4,39.7,193.6,.8,.8,.8))
+    housing=housing.fuse(stop)
+    # Formed socket, bare conductor barrel and insulation support.
+    socket=box(p-.68,36.9,193.4,1.36,2.89,1.2).cut(box(p-.25,37.15,193.75,.5,3,.5))
+    metal=cyl(p,34.09,194,.75,1.21).cut(cyl(p,34,194,.66,1.4))
+    metal=metal.fuse(cyl(p,35.3,194,.75,.12).cut(cyl(p,35.2,194,.46,.4))).fuse(cyl(p,35.3,194,.46,1.6).cut(cyl(p,35.2,194,.26,1.9))).fuse(socket)
+    add('PHContact'+str(i),metal,'SPH-002T-P0.5S formed '+str(i))
+    add('PHCore'+str(i),cyl(p,35.3,194,.26,1.6),'J13 conductor '+str(i))
+    # 7 mm stripped. Last 0.4 mm before the mouth. Library cavity is 6.6 deep.
+    add('MKCore'+str(i),Part.makeCylinder(.26,7,V(-53,y,65.795),X),'J505 strip '+str(i))
+    a=V(-46,y,65.795)
+    b=V(-25,y,z)
+    c=V(x,83,71)
+    u=V(x,83,62)
+    v=V(x,41,62)
+    e=V(x,41,167)
+    f=V(p,28,194)
+    k=V(p,35.3,194)
+    edges=[curve(a,a+X*10,b-X*10,b),
+           curve(b,V(-13.6,y,z),V(-6.53,76.22,80.16),V(x,83,80.07),c) if i==1 else curve(b,V(-10.96,y,z),V(-7.28,76.3,80.89),V(x,83,82.74),c),
+           line(c,u),Part.Arc(u,V(x,62,41),v).toShape(),line(v,e),
+           curve(e,V(x,41,177+7*i),V(x,i*4,181+7*i),V(p,i*4,194),f),line(f,k)]
+    print("minimum_radius_mm",min(1/e.curvatureAt(t) for e in edges for t in [e.FirstParameter+(e.LastParameter-e.FirstParameter)*j/500 for j in range(501)] if e.curvatureAt(t)>1e-6),flush=True)
+    route=Part.Wire(edges)
+    s=route.makePipeShell([Part.Wire([Part.makeCircle(.66,a,X)])],True,False)
+    w=add('AmpWire'+str(i),s,f'J505.{i} to J13.{i} / J205.{i}')
+    w.addProperty('App::PropertyLength','RouteLength','Harness')
+    w.RouteLength=route.Length
+    print('LENGTH',w.Label,route.Length,flush=True)
+add('PHR2',housing.removeSplitter(),'J13 JST PHR-2 drawing reconstruction')
+for x in (3.95,5.65):
+    d.Bonnet.Shape=d.Bonnet.Shape.cut(Part.makeCylinder(1,20,V(x,41,140)))
+# Two split jacket clamps. Integral bases with narrow arms back to shell.
+# Fasteners represented at pilot/root diameter with recessed hex socket.
+for o in (d.MediaCombFront,d.MediaCombRear):
+    o.Shape=o.Shape.cut(box(1,77,64,6.15,9.5+2,9)).removeSplitter()
+for tag,y,z,shell,reach in [('Base',83,62.2,d.Wrap,17),('Head',41,157.9,d.Bonnet,14)]:
+    post=box(-3,y,z,10.15,3,8.6).fuse(box(-3,y+2,z,6,reach-2,8.6))
+    cap=box(-3,y-3,z,10.15,2.88,8.6)
+    for x in (3.95,5.65):
+        groove=Part.makeCylinder(.66,11,V(x,y,z-1))
+        post=post.cut(groove)
+        cap=cap.cut(groove)
+    for j,h in enumerate((z+2.2,z+6.4)):
+        post=post.cut(cyl(0,y-.1,h,.85,5.7))
+        cap=cap.cut(cyl(0,y-3.1,h,1.12,3.3))
+        screw=cyl(0,y-3,h,.83,8).fuse(cyl(0,y-5,h,1.9,2))
+        import math
+        hexpts=[V(.87*math.cos(t*math.pi/3),y-5.1,h+.87*math.sin(t*math.pi/3)) for t in range(6)]
+        screw=screw.cut(Part.Face(Part.makePolygon(hexpts+[hexpts[0]])).extrude(Y*1.1))
+        add('Amp'+tag+'Bolt'+str(j),screw,tag+' M2x8 thread forming '+str(j))
+    add('Amp'+tag+'Cap',cap,tag+' split jacket retainer')
+    assert post.common(shell.Shape).Volume>.01
+    shell.Shape=shell.Shape.fuse(post).removeSplitter()
+
+def inspect(d):
+    errors=[]
+    for w in d.AmplifierHarness.Group:
+        for o in d.Objects:
+            if o==w or o.TypeId!='Part::Feature':continue
+            if not w.Shape.BoundBox.intersect(o.Shape.BoundBox):continue
+            for s in o.Shape.Solids:
+                if s.BoundBox.intersect(w.Shape.BoundBox):
+                    cut=w.Shape.common(s)
+                    if cut.Volume>.001:errors.append((w.Name,o.Name,round(cut.Volume,3),tuple(round(k,1) for k in cut.Solids[0].CenterOfMass)))
+    print('HITS',errors,flush=True)
+    assert not errors
+d.recompute()
+inspect(d)
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+inspect(d)
+print('PASS J505 J205',target,flush=True)

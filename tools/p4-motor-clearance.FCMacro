@@ -1,0 +1,96 @@
+"""Supplement the chassis gauges with fitted Motor51 distances, using logged wrist poses."""
+import FreeCAD as App, Part, os, runpy, hashlib, csv, math, traceback
+from pathlib import Path
+
+def lower(a,b):
+    return math.sqrt(sum(max(0,getattr(a,k+'Min')-getattr(b,k+'Max'),
+                                getattr(b,k+'Min')-getattr(a,k+'Max'))**2 for k in 'XYZ'))
+
+def closest(solids,others,boxes=None):
+    best=float('inf'),None
+    if boxes is None:boxes={k:v.BoundBox for k,v in others.items()}
+    pairs=sorted(((lower(box,boxes[n]),a,b,n) for a in solids for box in [a.BoundBox]
+                  for n,b in others.items()),key=lambda t:t[0])
+    for bound,a,b,n in pairs:
+        if bound>best[0]:break
+        distance=a.distToShape(b)[0]
+        if distance<best[0]:best=distance,n
+    assert best[1] and best[0]>1e-6,best
+    return best
+
+def run():
+    out=Path(os.environ['P4_OUT'])
+    src=Path(os.environ['P4_MODEL'])
+    api=runpy.run_path(str(Path('tools/p4-motion-check.FCMacro').resolve()),init_globals={'P4_LIBRARY':True})
+    d=App.openDocument(str(src))
+    board=d.Motor51
+    print('MODEL',hashlib.sha256(src.read_bytes()).hexdigest(),'PCB',board.PCBHash,flush=True)
+    parts=runpy.run_path(str(Path(__file__).with_name('p4-geometry.py')))['collect'](d)
+    groups={n:api['classify'](d.getObject(n)) for n in parts}
+    for n in ('FrontSpring','RearSpring'):groups[n]=n
+    for motor,axis,k in [('DriveFront',0,'fc'),('DriveRear',0,'rc'),('Yaw',2,'head')]:
+        if motor+'Hub' in parts:
+            raise ValueError('Motor hub would overwrite installed geometry: '+motor+'Hub')
+        bits=parts[motor].Solids
+        hub,=[b for b in bits if abs((b.BoundBox.XLength,b.BoundBox.YLength,b.BoundBox.ZLength)[axis]-5.6)<.01 and b.BoundBox.YLength>15]
+        parts[motor]=Part.makeCompound([b for b in bits if b is not hub])
+        parts[motor+'Hub']=hub
+        groups[motor+'Hub']=k
+    fixed={n:b for n,b in parts.items() if groups[n]=='fixed' and not n.startswith('Motor51')}
+    fixed_boxes={n:b.BoundBox for n,b in fixed.items()}
+    refs={}
+    if os.getenv('P4_REFS'):
+        pcb=Path('electronics/DominoP4/Power/Motor51/Motor51.kicad_pcb')
+        assert hashlib.sha256(pcb.read_bytes()).hexdigest()==board.PCBHash
+        for f in sorted(Path(os.environ['P4_REFS']).glob('*.step')):
+            shape=Part.read(str(f))
+            shape.translate(App.Vector(-152,92,16))
+            for a in shape.Solids:
+                found=sum(a.common(b).Volume for b in board.Shape.Solids if a.BoundBox.intersect(b.BoundBox))
+                assert abs(found-a.Volume)<1e-5,(f,found,a.Volume)
+            refs[f.stem]=shape
+            print('ADDED',f.stem,'base gap',shape.distToShape(parts['BasePlateCenter'])[0],
+                  'fixed',closest(shape.Solids,fixed,fixed_boxes),'hardware',closest(shape.Solids,
+                  {n:b for n,b in parts.items() if n.startswith('Motor51') and n!='Motor51'}),flush=True)
+        assert set(refs)==set(os.environ['P4_EXPECTED_REFS'].split())
+    targets={'Motor51':board.Shape.Solids,'Entry':d.Motor51Entry.Shape.Solids}
+    if refs:targets['Added']=[s for part in refs.values() for s in part.Solids]
+    print('FIXED',closest(targets['Motor51'],fixed,fixed_boxes),flush=True)
+    poses={}
+    for row in Path(os.environ['P4_WRIST_LOG']).read_text().splitlines():
+        a=row.split()
+        if len(a)==9 and a[2]=='wrist' and a[5]=='yaw':
+            poses[a[0],int(a[1])]=tuple(map(float,(a[3],a[4],a[6])))
+    expected={('sleep',0)}|{(s,j) for j in range(1,13) for s in ('look_pos','look_neg','sleep','low_yaw_pos','low_yaw_neg')}
+    assert set(poses)==expected,len(poses)
+    assert hashlib.sha256(src.read_bytes()).hexdigest() in Path(os.environ['P4_WRIST_LOG']).read_text()
+    subset=os.getenv('P4_MOTOR_PATH')
+    if subset:
+        poses={k:v for k,v in poses.items() if k[0]==subset}
+        assert poses
+    with (out/'motor.csv').open('w') as stream:
+        writer=csv.writer(stream)
+        writer.writerow(['path','sample','target','distance_mm','nearest_moving_part'])
+        for (path,j),(y,z,angle) in poses.items():
+            pose=api['transforms'](y,z,angle)
+            moving={}
+            for n,k in groups.items():
+                if k=='fixed':continue
+                if k in ('FrontSpring','RearSpring'):
+                    a=api['spring'](d.getObject(n),y,z,{})
+                elif k=='loom':
+                    a=api['cable'](n,pose['head'],hasattr(d.getObject(n),'DockOffset'),{})
+                else:
+                    a=parts[n].copy(False)
+                    a.Placement=pose[k].multiply(a.Placement)
+                moving[n]=a
+            boxes={n:b.BoundBox for n,b in moving.items()}
+            for key,val in targets.items():
+                writer.writerow([path,j,key,*closest(val,moving,boxes)])
+            stream.flush()
+    App.closeDocument(d.Name)
+    print('PASS direct Motor51 distances',len(poses),flush=True)
+try:run()
+except BaseException:
+    traceback.print_exc()
+    os._exit(1)

@@ -1,0 +1,91 @@
+"""Open the P4 harness revision, install ASX00083 and check fitted parts in mm."""
+import FreeCAD as A, Part, os
+V=A.Vector
+box=lambda x,y,z,w,l,h:Part.makeBox(w,l,h,V(x,y,z))
+root=os.path.abspath('mechanical')
+d=A.openDocument(root+'/domino-p4-harness.FCStd')
+for o in list(d.MatingStudy.Group)+[d.MatingStudy]+[p for p in d.Objects if p.Name.startswith('BoardM2')]:
+    d.removeObject(o.Name)
+d.UNO.Placement=A.Placement(V(0,0,9),A.Rotation()).multiply(d.UNO.Placement)
+d.BoardTray.Shape=d.BoardTray.Shape.cut(box(-103,-71,15.5,73,59,15)).removeSplitter()
+d.Wrap.Shape=d.Wrap.Shape.cut(box(-115,-71.5,9,30,59,36)).removeSplitter()
+def add(name,s):
+    obj=d.addObject('Part::Feature',name)
+    obj.Shape=s
+    d.Harness.addObject(obj)
+    return obj
+media=Part.read(root+'/stock/P4-harness/ASX00083-step.step')
+media.translate(V(-101.9745,-68.9913,23.08))
+add('ASX00083',media)
+# B3 sits beside JMEDIA on the two-camera edge.
+print('SOCKET',media.Solids[121].BoundBox)
+# RPi V2 mechanical drawing, optical centre at x80,z197. Depth estimated.
+def post(x,z,r,y,h):return Part.makeCylinder(r,h,V(x,y,z),V(0,1,0))
+pcb=box(70.638,-47,184.5,23.862,1,25)
+for x in [80,92.5]:
+    for z in [186.5,207.3]:
+        pcb=pcb.cut(post(x,z,1.1,-48,3))
+d.Camera.Shape=Part.makeCompound([pcb,post(80,197,3.5,-53.65,6.65),box(70.638,-46,188,5,2.5,18)])
+d.Camera.Label='Camera Module 2 - drawing layout, depth estimated'
+# Seat the sensor inside the bezel to clear both display connectors.
+camera=d.Camera.Shape.copy()
+camera.translate(V(0,-9.5,0))
+d.Camera.Shape=camera
+surround=d.Surround.Shape.cut(box(70.3,-56.8,184.15,24.55,3.1,25.7))
+for x in [80,92.5]:
+    for z in [186.5,207.3]:
+        surround=surround.fuse(post(x,z,1.9,-62.5,5.7)).cut(post(x,z,.8,-60.8,5))
+d.Surround.Shape=surround
+plug=Part.read(root+'/stock/P4-harness/592.step')
+plug.rotate(V(),V(1,0,0),90)
+plug.translate(V(61,-43.37+3.95,209.1-5.4))
+# Preserve the straight plug as a reproducible exclusion test.
+assert plug.common(d.Bonnet.Shape).Volume>30 and plug.common(d.Cassette.Shape).Volume>350
+d.Cassette.Shape=d.Cassette.Shape.cut(box(61,-50,180,8,18,36))
+# Allowances only until the two vendor plug drawings can be checked.
+add('USBElbowAllowance',box(61,-47.4,203.4,19,16,11.4))
+add('HDMIElbowAllowance',box(61,-47.5,181.5,22,21,20))
+# Eliminate the circular CSI conduit. Model a flat loop at the cable's wide end.
+d.removeObject('CameraChannel')
+d.Bonnet.Shape=d.Bonnet.Shape.cut(box(7,46,139,19,2,24))
+p,q,r,t=V(16.5,77,71),V(16.5,77,62),V(16.5,47,62),V(16.5,47,167)
+rail=Part.Wire([Part.makeLine(p,q),Part.Arc(q,V(16.5,62,47),r).toShape(),Part.makeLine(r,t)])
+profile=Part.makePolygon([p+V(x,y,0) for x,y in [(-8,-.15),(8,-.15),(8,.15),(-8,.15),(-8,-.15)]])
+add('CSIFlexLoop',rail.makePipeShell([profile],True,False))
+def route(name,points,radius):
+    c=Part.BezierCurve()
+    pts=[V(*p) for p in points]
+    c.setPoles(pts)
+    edge=c.toShape()
+    section=Part.Wire([Part.makeCircle(radius,pts[0],pts[1]-pts[0])])
+    part=Part.Wire([edge]).makePipeShell([section],True,False)
+    assert part.isValid()
+    add(name,part)
+route('TouchTail',[(9,41,167),(9,41,213),(73,41,209.1),(73,0,209.1),(73,-31.4,209.1)],1.6)
+route('VideoTail',[(23.5,41,167),(23.5,41,190),(75,20,191.5),(75,0,191.5),(75,-26.5,191.5)],1.8)
+route('AudioTail',[(13.5,41,167),(13.5,41,195),(-68,38,211.5),(-68,2,211.5),(-33,2,211.5)],1.5)
+
+# 62 x 40 x 13 body allowance, connector facing left.
+add('MCHStreamerLiteEnvelope',box(-33,-18,205,62,40,13))
+buck=Part.read(root+'/stock/P4-harness/D24V90F5.step')
+buck.translate(V(31,-64,16))
+add('D24V90F5',buck)
+for x in [33.54,69.1]:
+    for y in [-61.46,-46.22]:
+        boss=Part.makeCylinder(2.4,6,V(x,y,10)).cut(Part.makeCylinder(.85,6,V(x,y,10)))
+        d.Pan.Shape=d.Pan.Shape.fuse(boss)
+d.recompute()
+target=os.path.join(os.getenv('P4_OUT',root),'domino-p4-wired.FCStd')
+d.saveAs(target)
+A.closeDocument(d.Name)
+d=A.openDocument(target)
+assert len(d.ASX00083.Shape.Solids)==128
+for n in ['D24V90F5','CSIFlexLoop','Camera','ASX00083','USBElbowAllowance','HDMIElbowAllowance','TouchTail','VideoTail','AudioTail','MCHStreamerLiteEnvelope']:
+    a=d.getObject(n).Shape
+    for obj in d.Objects:
+        if obj.Name==n or obj.TypeId!='Part::Feature':continue
+        b=obj.Shape
+        if a.BoundBox.intersect(b.BoundBox) and a.optimalBoundingBox(False).intersect(b.optimalBoundingBox(False)):
+            v=a.common(b).Volume
+            if v>.001:print('HIT',n,obj.Name,round(v,4),flush=True)
+print('READBACK',target,flush=True)

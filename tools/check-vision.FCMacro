@@ -1,0 +1,184 @@
+"""Read saved P4 vision seats and routed cable without relying on GUI visibility."""
+import FreeCAD as A,Part,os,math
+V=A.Vector
+d=globals().get('assembly') or A.openDocument(os.path.abspath(os.environ.get('P4_MODEL','mechanical/inputs/domino-p4-vision-j1.FCStd')))
+if os.path.basename(d.FileName)=='domino-p4-vision-j1.FCStd' or os.getenv('REQUIRE_SFW')=='1':
+ assert d.getObject('J1SFW'), 'missing SFW15R connector'
+print('Vision MOUNTS RIBBON',d.FileName,flush=True)
+assert len(d.VisionMounts.Group)==12
+for o in d.VisionMounts.Group:
+ b=o.Shape.optimalBoundingBox(False)
+ board,axis,t=(d.Light,V(0,0,1),1.57) if o.Name.startswith('Lux') else (d.Camera,V(0,1,0),1) if o.Name.startswith('Cam') else (d.ToF,V(0,1,0),1.57)
+ p=b.Center+axis*((b.ZLength if axis.z else b.YLength)*.5-1.5)
+ pcb=board.Shape.Solids[0]
+ assert o.Shape.distToShape(pcb)[0]<.001 and o.Shape.common(pcb).Volume<.001,o.Name
+ assert Part.makeCylinder(1.8,.05,p-axis*t,-axis).common(d.Surround.Shape).Volume>.25,o.Name
+ shift=o.Shape.copy()
+ shift.translate(V(1,0,0))
+ assert shift.common(pcb).Volume>.001,o.Name
+for x,y,z,r in [(80,-63.15,197,4),(-80.3,-51.97,211.89,4),(-80.69,-52.65,182.82,3)]:
+ tool=Part.makeCylinder(r,20,V(x,y,z),V(0,-1,0))
+ assert all(tool.common(o.Shape).Volume<.001 for o in (d.Surround,d.Cassette,d.Bonnet))
+print('mounts_checked=12 optical_probes=3 control_detected=shifted screws',flush=True)
+j1=d.getObject('J1SFW')
+parts=d.CSIFlexLoop.Shape.Solids
+layered=bool(d.getObject("CSIEnds"))
+if j1:
+ socket=j1.Shape
+ assert socket.isValid() and len(socket.Solids)==4
+ pcb=d.Camera.Shape.Solids[0]
+ assert socket.distToShape(pcb)[0]<.0001
+ for other in d.Objects:
+  if layered and other in d.CSIEnds.Group:continue
+  if other.TypeId=='Part::Feature' and other not in (j1,d.CSIFlexLoop) and socket.BoundBox.intersect(other.Shape.BoundBox):
+   for solid in other.Shape.Solids:
+    if socket.BoundBox.intersect(solid.BoundBox):assert socket.common(solid).Volume<.0001,other.Name
+ tips=sorted(f.CenterOfMass.x for f in socket.Faces if f.BoundBox.ZMin>194.0379)
+ assert len(tips)==15 and all(abs(x-73-i)<.001 for i,x in enumerate(tips))
+ if layered:
+  for key,count,pitch,w,L,S,axis,body,route in [('J1',15,1,.7,6.3,5,V(0,0,1),socket,parts[-1]),('B3',22,.5,.3,5.5,4.4,V(0,1,0),d.ASX00083.Shape.Solids[121],parts[0])]:
+   pads,tail,back=[d.getObject(key+t).Shape for t in ('Pads','Tail','Support')]
+   assert len(pads.Solids)==count and tail.distToShape(route)[0]<1e-5
+   assert back.distToShape(tail)[0]<1e-5 and back.common(tail).Volume<1e-6
+   full=Part.makeCompound([pads,tail,back])
+   box=full.optimalBoundingBox(False)
+   assert abs((box.ZLength if axis.z else box.YLength)-L)<1e-5
+   assert abs((box.YLength if axis.z else box.ZLength)-.309)<1e-5
+   for i,pad in enumerate(sorted(pads.Solids,key=lambda o:o.CenterOfMass.x)):
+    b=pad.optimalBoundingBox(False)
+    assert abs(b.XLength-w)<1e-5 and abs((b.ZLength if axis.z else b.YLength)-S)<1e-5
+    assert abs(b.Center.x-body.optimalBoundingBox(False).Center.x-(i-(count-1)/2)*pitch)<.001
+    assert pad.distToShape(tail)[0]<1e-5 and pad.common(tail).Volume<1e-6
+   for o in d.Objects:
+    if o.TypeId!='Part::Feature' or o in d.CSIEnds.Group or not o.Shape.BoundBox.intersect(box):continue
+    for solid in o.Shape.Solids:
+     if not solid.BoundBox.intersect(box):continue
+     if o==j1 and axis.z:continue
+     assert full.common(solid).Volume<.00001,(key,o.Name)
+   hit=body.common(full)
+   if axis.z:
+    assert len(body.common(pads).Solids)==15 and abs(box.ZMax-190.888)<1e-5
+    assert all(abs(o.BoundBox.Center.x-round(o.BoundBox.Center.x))<.001 and o.BoundBox.XLength<.26 and o.BoundBox.ZMax<189.4 for o in hit.Solids)
+    probe=Part.makeBox(16,.309,.01,V(72,box.YMin,box.ZMax))
+    assert probe.common(body).Volume>.049
+   else:
+    assert hit.Volume<1e-6
+    probe=Part.makeBox(11.5,.15,.309,V(box.XMin,box.YMax,box.ZMin))
+    assert probe.common(body).Volume>0
+    print('B3 stop gap',probe.common(body).optimalBoundingBox(False).YMin-box.YMax,flush=True)
+   # Test exposed planar faces against the installed design datum only.
+   # The single B3 solid cannot identify which surfaces are conductive.
+   normal=V(0,-1,0) if axis.z else V(0,0,-1)
+   def outward(bank):
+    for conductor in bank.Solids:
+     faces=[f for f in conductor.Faces if abs(f.Area-w*S)<1e-6 and f.normalAt(0,0).dot(normal)>.99999]
+     if len(faces)!=1 or abs((faces[0].CenterOfMass-box.Center).dot(normal)-.309/2)>1e-5:return False
+    return True
+   flipped=pads.copy()
+   flipped.rotate(box.Center,axis,180)
+   assert outward(pads) and not outward(flipped),key
+   def stop_gap(end):
+    b=end.optimalBoundingBox(False)
+    origin=V(b.XMin,b.YMin,b.ZMax) if axis.z else V(b.XMin,b.YMax,b.ZMin)
+    gauge=Part.makeBox(b.XLength,.309 if axis.z else .5,.5 if axis.z else .309,origin)
+    stop=gauge.common(body).optimalBoundingBox(False)
+    return stop.ZMin-b.ZMax if axis.z else stop.YMin-b.YMax
+   withdrawn=full.copy()
+   withdrawn.translate(-axis*.25)
+   gap,control=stop_gap(full),stop_gap(withdrawn)
+   assert abs(gap)<1e-5 and abs(control-.25)<1e-5,(key,gap,control)
+   print(key,'outward_faces=%d normal=%s stop_gap_mm=%.7f withdrawn_gap_mm=%.7f flipped_rejected=1 overlap_mm3=%.8f'%(count,normal,gap,control,hit.Volume),flush=True)
+  def trace(start):
+   p=start
+   for i,s in enumerate(parts):
+    e=min(s.Edges,key=lambda a:(a.CenterOfMass-p).Length)
+    assert (e.CenterOfMass-p).Length<.001,(i,e.CenterOfMass,p)
+    f=max(s.ancestorsOfType(e,Part.Face),key=lambda a:a.Area)
+    others=[a for a in f.Edges if all((u.Point-v.Point).Length>.0001 for u in a.Vertexes for v in e.Vertexes)]
+    assert len(others)==1,(i,len(others))
+    p=others[0].CenterOfMass
+
+   return p
+  b=d.B3Pads.Shape.optimalBoundingBox(False)
+  j=d.J1Pads.Shape.optimalBoundingBox(False)
+
+  # Follow both broad surfaces across folds, independent of the terminal normals.
+  root=d.B3Support.Shape.optimalBoundingBox(False).YMin
+  goal=V(j.Center.x,j.YMin,d.J1Support.Shape.optimalBoundingBox(False).ZMin)
+  contact=trace(V(b.Center.x,root,b.ZMin))
+  reverse=trace(V(b.Center.x,root,b.ZMin+.2))
+  assert (contact-goal).Length<.001 and abs((reverse-goal).Length-.2)<.001
+  print('CSI same-face sections_checked=%d face_error_mm=%.6f reverse_offset_mm=%.6f'%(len(parts),(contact-goal).Length,(reverse-goal).Length),flush=True)
+  print('SFW15R contacts_checked=15 pads_checked=37 ends_checked=2 disconnected controls below',flush=True)
+ else:
+  tip=parts[-1]
+  zones=sorted((s.optimalBoundingBox(False) for s in socket.common(tip).Solids),key=lambda b:b.Center.x)
+  assert len(zones)==15
+  for x,b in zip(tips,zones):
+   assert abs(b.Center.x-x)<.001 and abs(b.YLength-.1)<.001 and b.XLength<.26 and b.ZLength<.2
+  assert abs(tip.optimalBoundingBox(False).ZMax-190.488)<.001
+  pulled=tip.copy()
+  pulled.translate(V(0,0,-4))
+  gap=pulled.distToShape(socket)[0]
+  assert gap>1
+  print('SFW15R contacts_checked=%d pitch_mm=%.4f rigid_contact_interferences=%d depth_mm=%.4f insertion_mm=%.4f disconnected_gap_mm=%.4f'%(len(tips),tips[1]-tips[0],len(zones),zones[0].YLength,tip.optimalBoundingBox(False).ZMax-socket.optimalBoundingBox(False).ZMin,gap),flush=True)
+
+assert len(parts)==28 and d.Bonnet.Shape.isValid()
+for i,f in enumerate(parts):
+ assert f.isValid(),i
+ if i:
+  assert f.distToShape(parts[i-1])[0]<.00001,i
+  assert f.common(parts[i-1]).Volume<.0001,i
+ for j,t in enumerate(parts[:max(0,i-1)]):
+  if f.BoundBox.intersect(t.BoundBox):assert f.common(t).Volume<.0001,(i,j)
+ for o in d.Objects:
+  if o.TypeId!='Part::Feature' or o==d.CSIFlexLoop or not f.BoundBox.intersect(o.Shape.BoundBox):continue
+  if j1 and o==j1 and i==27:continue # exact overlap count and bounds tested above
+  for t in o.Shape.Solids:
+   if f.BoundBox.intersect(t.BoundBox):assert f.common(t).Volume<.0001,(i,o.Name)
+for end,connector,v in [(d.B3Tail.Shape if layered else parts[0],d.ASX00083.Shape.Solids[121],V(0,10,0)),(d.J1Tail.Shape if layered else parts[-1],j1.Shape if j1 else d.Camera.Shape.Solids[2],V(0,0,10))]:
+ def depth(f):
+  box=connector.optimalBoundingBox(False)
+  return f.common(Part.makeBox(box.XLength,box.YLength,box.ZLength,V(box.XMin,box.YMin,box.ZMin))).Volume
+ assert depth(end)>4
+ unplug=end.copy();unplug.translate(-v)
+ assert depth(unplug)<.001
+ box=connector.optimalBoundingBox(False)
+ tip=end.optimalBoundingBox(False)
+ side=(box.XLength-tip.XLength)/2-abs(box.Center.x-tip.Center.x)
+ assert side>=0
+ if v.z and not j1:
+  # Measure the actual void of the provisional J1 solid, excluding outer walls.
+  envelope=Part.makeBox(box.XLength,box.YLength,box.ZLength,V(box.XMin,box.YMin,box.ZMin))
+  void=envelope.cut(connector)
+  assert len(void.Solids)==1
+  slot=void.optimalBoundingBox(False)
+  gaps=(tip.XMin-slot.XMin,slot.XMax-tip.XMax,tip.YMin-slot.YMin,slot.YMax-tip.YMax,slot.ZMax-tip.ZMax)
+  assert min(gaps)>0 and tip.ZMin<slot.ZMin<tip.ZMax
+  print('provisional_slot_mm left=%.4f right=%.4f front=%.4f rear=%.4f remaining=%.4f'%gaps,flush=True)
+  for axis,gap in zip((V(-1,0,0),V(1,0,0),V(0,-1,0),V(0,1,0),V(0,0,1)),gaps):
+   offset=end.copy()
+   offset.translate(axis*(gap+.02))
+   assert offset.common(connector).Volume>.001
+  print('slot_interferences_detected=5 insertion_mm=%.4f'%(tip.ZMax-slot.ZMin),flush=True)
+ print('B3' if v.y else ('SFW15R' if j1 else 'camera_estimated'),
+       'envelope_overlap_mm3=%.5f unplugged_mm3=%.5f center_offset_x_mm=%.5f envelope_side_margin_mm=%.5f'%
+       (depth(end),depth(unplug),abs(box.Center.x-tip.Center.x),side),flush=True)
+# Constant-width stock except for the first straight, bend and tapered transition.
+L=sum(o.Volume for o in parts[3:])/3.2+sum(o.Volume for o in parts[:2])/2.29+parts[2].Volume/2.745
+if layered:L+=11.8+math.hypot(3.365007,.06)-parts[0].Volume/2.29
+if layered and hasattr(d.HDMIElbowAllowance,'SourceSHA256'):
+ # The relief is extruded with constant vertical thickness. Volume divided
+ # by area measures its projection. Both surfaces have identical arc lengths.
+ relief=parts[25]
+ span=relief.optimalBoundingBox(False).YLength
+ arcs=[e.Length for e in relief.Edges if e.BoundBox.YLength>span-.001]
+ assert len(arcs)==4 and max(arcs)-min(arcs)<1e-5
+ arc=sum(arcs)/4
+ clearance=relief.distToShape(d.HDMIElbowAllowance.Shape)[0]
+ print(f'CSI projected_mm={span:.6f} arc_mm={arc:.6f} HDMI_gap_mm={clearance:.6f}',flush=True)
+ assert arc>span and clearance>0
+ L+=arc-relief.Volume/3.2
+print('LEN measured',L,flush=True)
+assert abs(L-500)<.03
+print('Vision RIBBON joins_checked=27 ends_checked=2 route_collisions=0 control_detected=disconnected ends',flush=True)

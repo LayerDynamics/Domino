@@ -1,0 +1,6 @@
+DevKitC header,service,direction,motion,Pico 2 pin,stage
+J3.1,GND,reference,GND,3,ground
+J3.10,IO18 UART1_TX,C6 to Pico,GP1 UART0_RX,2,data
+J3.9,IO19 UART1_RX,Pico to C6,GP0 UART0_TX,1,data
+J3.8,IO20 UART1_RTS,C6 to Pico,GP2 UART0_CTS,4,flow
+J3.7,IO21 UART1_CTS,Pico to C6,GP3 UART0_RTS,5,flow

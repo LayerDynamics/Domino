@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict');
+module.exports=async(p,tool)=>{
+ await tool('Automation','Rules');
+ await p.click('#builder summary');
+ await p.selectOption('#f-when','low');
+ await p.fill('#f-channel','6');
+ await p.locator('#builder button').click();
+ await p.fill('#f-name','visual');
+ assert.equal(await p.inputValue('#f-source'),'pin 6 1');
+ await p.click('[data-action=save]');await p.waitForSelector('#result[data-status=ok]');
+ console.log('Saved visual rule',await p.innerText('#joblist'));
+ await tool('GPIO','Analog Monitor');
+ await p.fill('#f-mv','350');await p.click('[data-action=sample]');await p.waitForSelector('#result[data-status=ok]');
+ const report=JSON.parse(await p.innerText('#telemetry'));console.log('ADC and rule output',report.adc,report.pins[6]);assert.equal(report.pins[6].value,1);
+ await tool('Automation','Rules');await p.locator('#joblist button').getByText('visual').click();await p.click('[data-action=remove]');await p.waitForSelector('#result[data-status=ok]');
+ await tool('System','Storage');
+ await p.getByText('Command file backup and recovery').click();
+ const download=p.waitForEvent('download');
+ await p.getByText('Export files').click();const path=await (await download).path();
+ const backup=JSON.parse(require('fs').readFileSync(path));
+ console.log('saved script',backup.files.blink);assert.equal(backup.files.blink,'pin 12 1');
+ await p.fill('#f-source','pin 12 0');await p.click('[data-action=save]');await p.waitForSelector('#result[data-status=ok]');
+ const restore=async file=>{await p.setInputFiles('#archiveFile',file);p.once('dialog',d=>d.accept());await p.getByText('Restore files').click()};
+ await restore({name:'broken.json',mimeType:'application/json',buffer:Buffer.from('{"format":1,"files":{"blink":"invalid"}}')});
+ await p.waitForSelector('output:has-text("Invalid instruction")');
+ await p.click('[data-action=open]');await p.waitForSelector('#result:has-text("pin 12 0")');
+ console.log('corrupt import retained',await p.inputValue('#f-source'));
+ await restore(path);await p.waitForSelector('output:has-text("files restored")');
+ await p.click('[data-action=open]');await p.waitForSelector('#result:has-text("pin 12 1")');
+ console.log('restored',await p.inputValue('#f-source'));
+}

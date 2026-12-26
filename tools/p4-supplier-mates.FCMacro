@@ -1,0 +1,72 @@
+"""Audit rigid supplier contacts independently of the visible seated surrogates."""
+import csv
+import hashlib
+import os
+import traceback
+from pathlib import Path
+
+import FreeCAD as App
+import Part
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def audit(log):
+    path = Path(os.environ['P4_MODEL']).resolve()
+    before = digest(path)
+    doc = App.openDocument(str(path))
+    print(path, before, file=log)
+    stock = Path('mechanical/stock/P4-elbows').resolve()
+    with (stock / 'sources.csv').open() as f:
+        sources = {row['ref']: row for row in csv.DictReader(f)}
+    for row in sources.values():
+        if digest(stock / row['file']) != row['sha256']:
+            raise ValueError(row['file'])
+    findings = 0
+
+    def check(label, first, second):
+        nonlocal findings
+        if not first.isValid() or not second.isValid():
+            raise ValueError(label)
+        shared = first.common(second)
+        if shared.Solids and not shared.isValid():
+            raise ValueError('invalid intersection ' + label)
+        volume = sum(abs(s.Volume) for s in shared.Solids)
+        print(label, 'regions', len(shared.Solids), 'mm3', round(volume, 10), file=log, flush=True)
+        if volume > 0:
+            findings += 1
+
+    for partner in ('J1Pads', 'J1Tail', 'J1Support'):
+        check('J1SFW/' + partner, doc.J1SFW.Shape, doc.getObject(partner).Shape)
+    check('UNO/ASX00083', doc.UNO.Shape, doc.ASX00083.Shape)
+    for ref, name in [('J302', 'HDMIElbowAllowance'), ('J306', 'USBElbowAllowance')]:
+        row = sources[ref]
+        obj = doc.getObject(name)
+        if obj.SourceSHA256 != row['sha256']:
+            raise ValueError('wrong supplier reference ' + ref)
+        source = Part.read(str(stock / row['file']))
+        scale = float(row['import_scale'])
+        if scale != 1:
+            source.scale(scale)
+        source.Placement = obj.Shape.Placement
+        if abs(source.Volume - obj.Shape.Volume) > 1e-5 or (source.Solids[0].CenterOfMass - obj.Shape.Solids[0].CenterOfMass).Length > 1e-5:
+            raise ValueError('supplier placement or shape changed ' + ref)
+        check('Waveshare/' + ref, doc.Waveshare.Shape, source)
+    for name in ('HDMISeated', 'TouchSeated'):
+        check('seating study only/' + name, doc.DisplaySeated.Shape, doc.getObject(name).Shape)
+    App.closeDocument(doc.Name)
+    if before != digest(path):
+        raise RuntimeError('assembly changed during audit')
+    print('positive-volume pairs', findings, file=log)
+    return int(findings > 0)
+
+
+with (Path(os.environ['P4_OUT']) / 'supplier-mates.log').open('w') as log:
+    try:
+        status = audit(log)
+    except Exception:
+        traceback.print_exc(file=log)
+        status = 2
+os._exit(status)

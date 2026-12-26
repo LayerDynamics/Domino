@@ -1,0 +1,5 @@
+file,ref,location,import_scale,sha256,url
+RR-3U-3S-XXG_3dConn1.stp,J302,Vision J1,0.03937007874015748,7175b06b7048547df65920106db560111eef1f21d87774ff18dd5f2b5587d427,https://www.usbfirewire.com/download?file=RR-3U-3S-XXG_3dConn1.stp
+RR-3U-3S-XXG_3dConn2.stp,J301,external hub reference only,1,afa30750a3492addbc941f2a11dc615425aee1cef8ee221bf2635c45ad0ca846,https://www.usbfirewire.com/download?file=RR-3U-3S-XXG_3dConn2.stp
+RR-AUMCB-XXG_3dConn1.stp,J305,external hub reference only,1,77eb113e5904079a29fb259ac051833d212fbdea55bed9c814bd74436c706b5e,https://www.usbfirewire.com/download?file=RR-AUMCB-XXG_3dConn1.stp
+RR-AUMCB-XXG_3dConn2.stp,J306,Vision J1,1,356d9407f638920ad9882ceefdec08c93d4135c6fa8b5d5defb981b094f290b3,https://www.usbfirewire.com/download?file=RR-AUMCB-XXG_3dConn2.stp

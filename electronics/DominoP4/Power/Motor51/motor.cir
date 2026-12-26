@@ -1,0 +1,18 @@
+* Motor51 post-sequencing averaged-load comparison. No switching-loop model.
+* Original J10 now feeds 5 V coil, independent F501-protected local branch.
+R701 J10 0 63
+D701 0 J10 schottky
+S701 J502 afterk J10 0 K701
+.model K701 sw(ron=0.1 roff=1e10 vt=2.5 vh=1.25)
+S702 afterk protected J10 0 efuse
+.model efuse sw(ron=0.05 roff=1e10 vt=2.5 vh=1.25)
+Rfeed protected motorvin 20m
+Rleak motorvin 0 100k
+* Time-dependent permissive models completed AUXOFF, then soft start.
+Vseq seq 0 PWL(0 0 20m 0 21.778m 1)
+Breg mreg 0 V={v(seq)*min(setpoint,max(0,v(motorvin)-2))*min(1,max(0,v(J10)-2))}
+Vmonitor local_source mreg 0
+Bmotor motorvin 0 I={max(0,-i(Vmonitor))*max(0,v(mreg))/(eta*max(v(motorvin),1))}
+Rsource local_source vlocal 4m
+Cout vlocal 0 188u
+Rpair vlocal lead {rleg}

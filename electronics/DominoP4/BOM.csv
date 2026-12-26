@@ -1,0 +1,111 @@
+References,Qty,Manufacturer,Part,Use,Source,Geometry,Variant,Mate,Release
+J101,1,Phoenix Contact,1715022,5mm pitch GND first,https://www.phoenixcontact.com/us/products/1715022,KiCad library,Legacy distribution,,HOLD
+J102 J103 J104,3,JST,B3B-EH-A,XL330 EHR-3,https://www.jst-mfg.com/product/pdf/eng/eEH.pdf,KiCad library,Legacy distribution,,HOLD
+J105,1,JST,B2B-PH-K-S,PHR-2,https://www.jst-mfg.com/product/pdf/eng/ePH.pdf,KiCad library,Legacy distribution,,HOLD
+J201,1,JST,B6B-PH-K-S,JMISC MI2S0 1.8 V,https://www.jst-mfg.com/product/pdf/eng/ePH.pdf,KiCad library,HeadAKeyed,PHR-6,HOLD
+J202 J203,2,JST,BM05B-GHS-TBT,Left and right microphones 1.8 V,https://www.jst-mfg.com/product/pdf/eng/eGH.pdf,KiCad library,HeadAKeyed,GHR-05V-S,HOLD
+J204,1,JST,B5B-PH-K-S,Amplifier 5 V only,https://www.jst-mfg.com/product/pdf/eng/ePH.pdf,KiCad library,HeadAKeyed,PHR-5,HOLD
+J205,1,JST,B2B-PH-K-S,Fused audio 5 V,https://www.jst-mfg.com/product/pdf/eng/ePH.pdf,KiCad library,HeadAKeyed,PHR-2,HOLD
+J206,1,TE Connectivity,282834-2,Head 12 V input,https://www.te.com/en/product-282834-2.html,Head library,HeadAKeyed,Screw clamp,HOLD
+C101,1,Panasonic,EEUFR1A471,470uF 10V 8x11.5mm positive pad 1,https://na.industrial.panasonic.com/products/capacitors/aluminum-electrolytic-capacitors/lineup/aluminum-electrolytic-capacitors-radial-lead-type/series/83367/model/83627,KiCad generic radial,Legacy distribution,,HOLD
+J402 J403,1,ROBOTIS,U2D2 Type-C,external USB to half duplex TTL,https://emanual.robotis.com/docs/en/parts/interface/u2d2/,External,Legacy distribution,,HOLD
+J414 J415,1,Pololu,2866,D24V90F5,https://www.pololu.com/product/2866/resources,Manufacturer STEP,Legacy distribution,,HOLD
+J501 J502 J503 J504 J505,5,Phoenix Contact,1715022,MKDS 1.5/2 positive first,https://www.phoenixcontact.com/us/products/1715022,KiCad library,Legacy distribution,,HOLD
+F501 F502 F503,3,Keystone Electronics,3568,MINI vertical blade fuse holder,https://www.keyelco.com/product.cfm/product_id/306,KiCad library,Legacy distribution,,HOLD
+F501 insert,1,Littelfuse,0297004.L,4A input candidate,https://www.littelfuse.com/assetdocs/littelfuse_datasheet_297_mini32v.pdf?assetguid=42c9dd21-a88e-4328-8e67-2f832444faf1,Drawing body only,Legacy distribution,,HOLD
+F502 insert,1,Littelfuse,0297075.L,7.5A motor candidate,https://www.littelfuse.com/assetdocs/littelfuse_datasheet_297_mini32v.pdf?assetguid=42c9dd21-a88e-4328-8e67-2f832444faf1,Drawing body only,Legacy distribution,,HOLD
+F503 insert,1,Littelfuse,0297002.L,2A audio candidate,https://www.littelfuse.com/assetdocs/littelfuse_datasheet_297_mini32v.pdf?assetguid=42c9dd21-a88e-4328-8e67-2f832444faf1,Drawing body only,Legacy distribution,,HOLD
+D501,1,Littelfuse,SMBJ15CA,Bidirectional TVS after F501,https://m.littelfuse.com/~/media/electronics/datasheets/tvs_diodes/littelfuse_tvs_diode_smbj_datasheet.pdf.pdf,KiCad SMB library,Legacy distribution,,HOLD
+AC1,1,SCHURTER,6100.3200,Lower rear grounded C14,https://www.schurter.com/en/datasheet/typ_6100-3.pdf,Envelope,AC,C13,OPEN
+AC cord,1,SCHURTER,6009.1214,North America 120 VAC grounded C13 cord 2 m,https://www.schurter.com/en/datasheet/typ_6100-3.pdf,Mating study,AC,AC1,OPEN
+AC1 contacts,3,TE Connectivity,520982-2,Insulated 187 receptacle candidate 18 AWG,https://www.te.com/en/product-520982-2.html,Unqualified,AC,AC1 tabs,OPEN
+PSU,1,MEAN WELL,UHP-200-12,Grounded 120 VAC to nominal 12 V adjustable,https://www.meanwell.co.uk/assets/pdf/UHP-200-spec.pdf,Body envelope,AC,TB1 TB2 TB3,OPEN
+ACBranchWire0 ACBranchWire1 ACBranchWire2,3,Harness,18 AWG 3 mm OD,Line neutral direct protective earth,Power/HeadFeed/source.csv,Route study,AC,AC1 to TB1,OPEN
+DCTrunkPositive DCTrunkReturn,2,TE Connectivity,55A0111-12-2 / 55A0111-12-0,Copper pair 163 mm max combined incl tails - 2.3 mOhm max hot aged incl contacts and joints,Power/HeadFeed/source.csv,Route study,AC,DC poles 3 and 2,OPEN
+Split.POS Split.RET,2,Harness,Insulated ultrasonic copper 1-to-3 weld,12 AWG in to three 16 AWG out - validate fault withstand,Power/HeadFeed/source.csv,Unqualified,AC,FT FM FH and three returns,OPEN
+FT FM FH,3,Littelfuse,0297004.L,4 A DC candidate,Power/HeadFeed/README.md,Envelope,AC,MINI,OPEN
+FT FM FH holders,3,Littelfuse,0FHM0003ZXJH,16 AWG orange GXL - verify lead OD and transitions,Power/HeadFeed/README.md,Envelope,AC,MINI,OPEN
+J13,1,JST,PHR-2,J205 removable amplifier plug,https://www.jst.com/wp-content/uploads/2025/06/ePH.pdf,Drawing reconstruction,Legacy distribution,,HOLD
+J13 contacts,2,JST,SPH-002T-P0.5S,24 AWG female crimp,https://www.jst.com/wp-content/uploads/2025/06/ePH.pdf,Simplified formed contact,Legacy distribution,,HOLD
+J208,1,JST,BM04B-SRSS-TB,Voltage sensing,https://www.jst-mfg.com/product/pdf/eng/eSH.pdf,KiCad library,HeadAKeyed,SHR-04V-S,HOLD
+J209,1,JST,BM02B-SRSS-TB,Voltage sensing,https://www.jst-mfg.com/product/pdf/eng/eSH.pdf,KiCad library,HeadAKeyed,SHR-02V-S,HOLD
+J53,1,JST,BM02B-SRSS-TB,Voltage sensing,https://www.jst-mfg.com/product/pdf/eng/eSH.pdf,KiCad library,Panel51,SHR-02V-S,HOLD
+CT155,1,LEM,HO 6-P/SP33,ADC73 noncontact buck input current,https://www.lem.com/sites/default/files/products_datasheets/ho-p-sp-33-series-v4.pdf,Drawing p14,ADC73,Single turn W155,HOLD
+C1551 C1553,2,Murata,GRM188R71H473KA61D,47nF supply and reference,https://www.murata.com,0603,ADC73,CT155,HOLD
+C1552,1,Murata,GRM188R71H472KA01D,4.7nF signal,https://www.murata.com,0603,ADC73,CT155,HOLD
+J155,1,JST,BM05B-SRSS-TB,ADC73 CT155 keyed output pin 5 vacant,https://www.jst-mfg.com/product/pdf/eng/eSH.pdf,KiCad library,ADC73,SHR-05V-S,HOLD
+J207,1,AMASS,XT30PW-F,12 V protected output,https://www.china-amass.com/public/upload/20250828/a57cb37fadb311d9a7d4f497cece9118.pdf,Q1 nominal,HeadAKeyed,3802-0102-0150 male contact,HOLD
+J156,1,AMASS,XT30UPB-M,12 V input,https://www.china-amass.com/public/upload/20250828/a57cb37fadb311d9a7d4f497cece9118.pdf,Q1 nominal,CT155,3802-0102-0150 female contact,HOLD
+W155,1,Domino,1mm Cu formed,Single turn CT155 primary,Head/OptionA/CT155/Sensor.pretty/FixedPrimary.kicad_mod,Q1 formed,CT155,Through CT155 aperture,HOLD
+VINpair,1,goBILDA,3802-0102-0150,150 mm wire length 16 AWG PVC,https://www.gobilda.com/xt30-extension-fh-mc-to-mh-fc-150mm-length/,Q0 sweep,J207,J207 to J156,HOLD
+CurrentScrew,1,Domino,STOP157,M1.6 x 8 nylon cross stop,mechanical/domino-p4-electronics.FCStd,Q0,CT155,CurrentGuide,HOLD
+J157,1,Samtec,ESQ-103-34-T-D,2 x 3 socket,https://suddendocs.samtec.com/catalog_english/esq_th.pdf,Q1 nominal,CT155,JSPI 2 and 6,HOLD
+U160,1,Texas Instruments,TPSM53604RDAR,12 V to regulated 5 V,https://www.ti.com/lit/ds/symlink/tpsm53604.pdf,Q1,CT155,PCB,HOLD
+U161,1,Texas Instruments,TPS259470LRPWR,Reverse blocking eFuse,https://www.ti.com/lit/ds/symlink/tps25947.pdf,Q1,CT155,PCB,HOLD
+C160 C161,2,Murata,GRM32ER71H106KA12L,10u 50V X7R,https://www.murata.com/en-us/products/productdetail?partno=GRM32ER71H106KA12L,KiCad library,CT155,PCB,HOLD
+C163 C164,2,Murata,GRM32ER61C476KE15L,47u 16V X5R,https://www.murata.com/en-us/products/productdetail?partno=GRM32ER61C476KE15L,KiCad library,CT155,PCB,HOLD
+C162,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com/en-us/products/productdetail?partno=GRM188R71H104KA93D,KiCad library,CT155,PCB,HOLD
+C165,1,Murata,GRM188R71E473KA01D,47n 25V,https://www.murata.com/en-us/products/productdetail?partno=GRM188R71E473KA01D,KiCad library,CT155,PCB,HOLD
+C166,1,Murata,GRM188R71C105KA12D,1u 16V,https://www.murata.com/en-us/products/productdetail?partno=GRM188R71C105KA12D,KiCad library,CT155,PCB,HOLD
+R160 R163 R165,3,Yageo,RT0603BRD0710KL,10K 0.1%,https://www.yageo.com,0603 candidate,CT155,PCB,HOLD
+R161,1,Yageo,RT0603BRD072K43L,2K43 0.1%,https://www.yageo.com,0603 candidate,CT155,PCB,HOLD
+R162,1,Yageo,RT0603BRD0729K4L,29K4 0.1%,https://www.yageo.com,0603 candidate,CT155,PCB,HOLD
+R164,1,Yageo,RT0603BRD0736K5L,36K5 0.1%,https://www.yageo.com,0603 candidate,CT155,PCB,HOLD
+R166,1,Yageo,RT0603BRD071K24L,1K24 0.1%,https://www.yageo.com,0603 candidate,CT155,PCB,HOLD
+CurrentGuide,1,Domino,INDEX157,Insulating locator,mechanical/domino-p4-electronics.FCStd,Q0,CT155,CT155,HOLD
+CurrentClipL CurrentClipR,2,Domino,HOOK157,Keyed edge retention,mechanical/domino-p4-electronics.FCStd,Q0,CT155,CT155,HOLD
+CurrentClipBondL CurrentClipBondR,2,Domino,FILM157,0.15 mm permanent bond to guide only,mechanical/domino-p4-electronics.FCStd,Q0,CT155,CT155,HOLD
+CurrentBootJ156 CurrentBootJ207,2,Domino,BOOT157,External split-mold strain relief,mechanical/domino-p4-electronics.FCStd,Q0,CT155,CT155,HOLD
+J157Spacer,1,Domino,SPACE157,1.05 mm insulating socket spacer,mechanical/domino-p4-electronics.FCStd,Q0,CT155,CT155,HOLD
+C167,1,Murata,GRM1885C1H103JA01D,10n 50V C0G,https://www.murata.com/en-us/products/productdetail?partno=GRM1885C1H103JA01D,KiCad library,CT155,PCB,HOLD
+C168,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com/en-us/products/productdetail?partno=GRM188R71H104KA93D,KiCad library,CT155,PCB,HOLD
+R167,1,Vishay,PLTU0603U9761LST0,9k76 0.01%,https://www.vishay.com/docs/60131/pltu.pdf,KiCad library,CT155,PCB,HOLD
+R168,1,Vishay,PLTU0603U9001LST0,9k 0.01%,https://www.vishay.com/docs/60131/pltu.pdf,KiCad library,CT155,PCB,HOLD
+U163,1,Texas Instruments,OPA197IDBVR,OPA197IDBVR,https://www.ti.com/lit/ds/symlink/opa197.pdf,KiCad library,CT155,PCB,HOLD
+C169,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com/en-us/products/productdetail?partno=GRM188R71H104KA93D,KiCad library,CT155,PCB,HOLD
+R169,1,Vishay,PLTU0603U9591LST0,9k59 0.01%,https://www.vishay.com/docs/60131/pltu.pdf,KiCad library,CT155,PCB,HOLD
+R170,1,Vishay,PLTU0603U9001LST0,9k 0.01%,https://www.vishay.com/docs/60131/pltu.pdf,KiCad library,CT155,PCB,HOLD
+R171,1,Yageo,RT0603BRD071KL,1k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R172,1,Yageo,RT0603BRD071ML,1M 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R173,1,Yageo,RT0603BRD0740K2L,40k2 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+C170,1,Murata,GRM188R71C473KA01D,47n 16V X7R,https://www.murata.com/en-us/products/productdetail?partno=GRM188R71C473KA01D,KiCad library,CT155,PCB,HOLD
+Q165,1,onsemi,MMBT3906LT1G,MMBT3906LT1G,https://www.onsemi.com/pdf/datasheet/mmbt3906lt1-d.pdf,KiCad library,CT155,PCB,HOLD
+Q166,1,Nexperia,"2N7002,215",2N7002,https://assets.nexperia.com/documents/data-sheet/2N7002.pdf,KiCad library,CT155,PCB,HOLD
+Q167,1,Nexperia,"2N7002,215",2N7002,https://assets.nexperia.com/documents/data-sheet/2N7002.pdf,KiCad library,CT155,PCB,HOLD
+R175,1,Yageo,RT0603BRD0710KL,10k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R176,1,Yageo,RT0603BRD0722KL,22k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R177,1,Yageo,RT0603BRD0710KL,10k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R178,1,Yageo,RT0603BRD0747KL,47k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R179,1,Yageo,RT0603BRD07100RL,100R 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+C171,1,Murata,GRM32ER61C476KE15L,47u 16V X5R,https://www.murata.com/en-us/products/productdetail?partno=GRM32ER61C476KE15L,KiCad library,CT155,PCB,HOLD
+C172,1,Murata,GRM32ER61C476KE15L,47u 16V X5R,https://www.murata.com/en-us/products/productdetail?partno=GRM32ER61C476KE15L,KiCad library,CT155,PCB,HOLD
+U164,1,Analog Devices,LT6654AHS6-2.5#TRMPBF,LT6654AHS6-2.5,https://www.analog.com/media/en/technical-documentation/data-sheets/lt6654.pdf,KiCad library,CT155,PCB,HOLD
+U165,1,Analog Devices,LT6654AHS6-2.5#TRMPBF,LT6654AHS6-2.5,https://www.analog.com/media/en/technical-documentation/data-sheets/lt6654.pdf,KiCad library,CT155,PCB,HOLD
+C173,1,Murata,GRM188R71C105KA12D,1u 16V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+C174,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+C175,1,Murata,GRM188R71C105KA12D,1u 16V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+C176,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+U166,1,Texas Instruments,TPS3808G25DBVR,TPS3808G25DBVR,https://www.ti.com/lit/ds/symlink/tps3808.pdf,KiCad library,CT155,PCB,HOLD
+C177,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+U167,1,Texas Instruments,TPS70950DBVR,TPS70950DBVR,https://www.ti.com/lit/ds/symlink/tps709.pdf,KiCad library,CT155,PCB,HOLD
+C178,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+C179,1,Murata,GRM188R61A106KAALD,10u 10V X5R,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+U162,1,Texas Instruments,TLV9031DBVR,TLV9031DBVR,https://www.ti.com/lit/ds/symlink/tlv9031.pdf,KiCad library,CT155,PCB,HOLD
+Q168,1,Nexperia,"2N7002,215",2N7002,https://assets.nexperia.com/documents/data-sheet/2N7002.pdf,KiCad library,CT155,PCB,HOLD
+C180,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+R180,1,Yageo,RT0603BRD07100KL,100k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+U168,1,Texas Instruments,TLV9031DBVR,TLV9031DBVR,https://www.ti.com/lit/ds/symlink/tlv9031.pdf,KiCad library,CT155,PCB,HOLD
+Q169,1,Diodes Incorporated,DMN2056U-7,DMN2056U,https://www.diodes.com/datasheet/download/DMN2056U.pdf,KiCad library,CT155,PCB,HOLD
+Q170,1,Nexperia,"2N7002,215",2N7002,https://assets.nexperia.com/documents/data-sheet/2N7002.pdf,KiCad library,CT155,PCB,HOLD
+C181,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+R181,1,Vishay,CRCW12063R90FKEAHP,3R9 1% HP,https://www.vishay.com/docs/20115/crcwhp.pdf,KiCad library,CT155,PCB,HOLD
+R182,1,Yageo,RT0603BRD07523KL,523k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R183,1,Vishay,PLTU0603U9761LST0,9k76 0.01%,https://www.vishay.com/docs/60131/pltu.pdf,KiCad library,CT155,PCB,HOLD
+R184,1,Vishay,PLTU0603U9151LST0,9k15 0.01%,https://www.vishay.com/docs/60131/pltu.pdf,KiCad library,CT155,PCB,HOLD
+U169,1,Analog Devices,LT6654AHS6-2.5#TRMPBF,LT6654AHS6-2.5,https://www.analog.com/media/en/technical-documentation/data-sheets/lt6654.pdf,KiCad library,CT155,PCB,HOLD
+C182,1,Murata,GRM188R71C105KA12D,1u 16V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+C183,1,Murata,GRM188R71H104KA93D,100n 50V,https://www.murata.com,KiCad library,CT155,PCB,HOLD
+Q171,1,Infineon,BSC030P03NS3GATMA1,BSC030P03NS3 G,https://www.infineon.com/assets/row/public/documents/24/49/infineon-bsc030p03ns3g-ds-en.pdf,KiCad library,CT155,PCB,HOLD
+Q172,1,onsemi,MMBT3906LT1G,MMBT3906LT1G,https://www.onsemi.com/pdf/datasheet/mmbt3906lt1-d.pdf,KiCad library,CT155,PCB,HOLD
+R185,1,Yageo,RT0603BRD0710KL,10k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD
+R186,1,Yageo,RT0603BRD0710KL,10k 0.1%,https://www.yageo.com,KiCad library,CT155,PCB,HOLD

@@ -1,0 +1,1 @@
+(fp_lib_table (version 7) (lib (name "Startup51")(type "KiCad")(uri "${KIPRJMOD}/Startup51.pretty")(options "")(descr "Terminal edge entry")))

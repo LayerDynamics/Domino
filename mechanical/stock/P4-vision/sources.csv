@@ -1,0 +1,4 @@
+file,qty,selection,manufacturer_url,zip_member,sha256
+5378.step,1,Adafruit 5378 Right angle VEML7700,https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/5378%20VEML7700%20Lux%20Sensor/5378%20VEML7700%20Lux%20Sensor.step,,12a7e29cb047af4122055bfc5efd37159e195403dc17dcd5e27abfefc21e12b7
+5396.step,1,Adafruit 5396 VL53L4CD,https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/0be074c1c4855bdb660f1d18809d5897756d6f3c/5396%20VL53L4CD%20Sensor/5396%20Adafruit%20VL53L4CD.step,,cc5d1703c2866f5ae976983377cd6242deacab597ac12354c698209f2d79880f
+RP-008149,1,Camera Module 2 manufacturer drawing only,https://pip-assets.raspberrypi.com/categories/1205-design-files/documents/RP-008149-DS-1-camera-module-2-mechanical-drawing.pdf,,3684135b13632d095ef0937b017a0145d6f145a4d2cede4affe97235c43f5103

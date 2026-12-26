@@ -1,0 +1,119 @@
+"""Static IDC20 socket and ribbon allowances, after RC rotation."""
+import FreeCAD as A, Part, os, traceback
+from pathlib import Path
+V=A.Vector
+assert os.environ.get('P4_BATCH')=='1'
+out=Path(os.environ['P4_OUT'])
+source=Path(os.environ['P4_SOURCE'])
+target=out/'idc.FCStd'
+assert source.resolve()!=target.resolve()
+X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
+
+def strap(rows,width):
+    wires=[]
+    for x,y,z,u,v in rows:
+        c=V(x,y,z)
+        a=u.normalize()*(width/2)
+        b=v.normalize()*.5
+        wires.append(Part.makePolygon([c-a-b,c+a-b,c+a+b,c-a+b,c-a-b]))
+    faces=[Part.Face(wires[0]),Part.Face(wires[-1])]
+    for a,b in zip(wires,wires[1:]):
+        faces.extend(Part.makeRuledSurface(u,v) for u,v in zip(a.Edges,b.Edges))
+    shape=Part.makeSolid(Part.makeShell(faces))
+    if shape.Volume<0:shape.reverse()
+    return shape
+
+def run(log):
+    d=A.openDocument(str(source))
+    parts=[(o.Name,o.Shape) for o in d.Objects if o.TypeId=='Part::Feature']
+    group=d.addObject("App::DocumentObjectGroup","BackplaneLinks")
+    for board,count in [(d.RoboticsCarrier,6),(d.Backplane,2)]:
+        gauges=[]
+        for q in board.Shape.Solids:
+            b=q.BoundBox
+            if abs(min(b.XLength,b.YLength)-2.54)<.001 and b.ZLength>10:
+                gauge=Part.makeBox(b.XLength+.5,b.YLength+.5,22,V(b.XMin-.25,b.YMin-.25,b.ZMax+.01))
+                gauges.append((board.Name+' GPIO '+str(b.XMin),gauge))
+        assert len(gauges)==count
+        parts.extend(gauges)
+    errors=[]
+    def add(name,s,label):
+        print(name,s.isValid(),s.Volume,file=log,flush=True)
+        assert s.isValid() and len(s.Solids)==1
+        for n,t in parts:
+            if not s.BoundBox.intersect(t.BoundBox):continue
+            for q in t.Solids:
+                if not s.BoundBox.intersect(q.BoundBox):continue
+                hit=s.common(q)
+                if hit.Volume>.0001:
+                    print('HIT',name,n,hit.Volume,hit.Solids[0].CenterOfMass,file=log,flush=True)
+                    errors.append((name,n))
+                    break
+        parts.append((name,s))
+        o=d.addObject('Part::Feature',name)
+        o.Label=label
+        o.Shape=s
+        group.addObject(o)
+        if A.GuiUp:o.ViewObject.ShapeColor=(.19,.24,.29) if name.startswith('Plug') else (.63,.73,.82)
+    for i,x in [(1,-75.5),(3,-48.5)]:
+        add('PlugBP'+str(i),Part.makeBox(9.9,33.2,8,V(x-4.95,-51.13,63.695)),'BP J%d IDC20 cap'%i)
+    add('PlugRC',Part.makeBox(33.2,9.9,8,V(35.83,-47.18,70.695)),'RC J1 IDC20 cap')
+    add('PlugSK',Part.makeBox(33.2,13.305,9.9,V(-30.1,77,50.62)),'Socket J2 IDC20 cap')
+    for i in range(4):
+        y=-34.53+9.525-6.35*i
+        x=52.43-9.525+6.35*i
+        z=77+1.65*i
+        add('ActuatorStrip'+str(i),strap([
+            (-43.55,y,70,Y,Z),(-41.6,y,86.5+1.5*i if i<2 else 70,Y,Z),(-38,y,86.5+1.5*i if i<2 else 70,Y,Z),
+            (-29,y-8,z,Y,Z),(-20,-52-2*i,z,Y,Z),
+            (-8,-60,z,Y,Z),(28,-60,z,Y,Z),
+            (33,-56,81+1.6*i,-X,Z),(34,-52,81+1.6*i,-X,Z),(35,-48.5,81+1.6*i,-X,Z),(37.6,-46,81+1.6*i,-X,Z),(x-5.25,-44,81+1.6*i,-X,Z),(x,-43,79.6,-X,Z),(x,-42,78.695,-X,Y)],6.25),
+            'BP J3 to RC J1 pins %d–%d'%(1+i*5,5+i*5))
+        x=-13.5-9.525+6.35*i
+        z=86.25+1.45*i
+        if i==3:
+            # Route ControlStrip3 outboard of BP J4 (X=-90.0 -> right edge -86.875,
+            # clear of J4 gauge XMin=-85.82) and below ControlStrip0 for >=8 mm sleep Bonnet clearance.
+            z3=83.25
+            rows=[
+                (-80.45,y,70,Y,Z),(-82,y,z3,Y,Z),
+                (-87.5,y+2,z3,X+Y,Z),(-90,y+6,z3,X,Z),
+                (-90,-16,z3,X,Z),(-80,-4,z3,X,Z),
+                (-60,26,z3-2,X,Z),(-40,51,z3-2,X,Z),
+                (x+2,54,z3-.75,X,Z),(x+2,55,67,X,Y+Z),(x+2,61,55.57,X,Z),
+                (x,77,55.57,X,Z)]
+        else:
+            rows=[
+                (-80.45,y,70,Y,Z),(-82,y,z,Y,Z),
+                (-85.5,y+2,z,X+Y,Z),(-87,y+6,z,X,Z),
+                (-80,-6,z,X,Z),(-60,26,z-3,X,Z),(-40,51,z-3,X,Z),
+                (x+2,54,z,X,Z),(x+2,55,67,X,Y+Z),(x+2,61,55.57,X,Z),
+                (x,77,55.57,X,Z)]
+        add('ControlStrip'+str(i),strap(rows,6.25),'BP J1 to SK J2 pins %d–%d'%(1+i*5,5+i*5))
+    assert not errors,errors
+    d.recompute()
+    d.saveAs(str(target))
+    A.closeDocument(d.Name)
+    d=A.openDocument(str(target))
+    assert len(d.BackplaneLinks.Group)==12
+    assert all(o.Shape.isValid() for o in d.BackplaneLinks.Group)
+    for o in d.BackplaneLinks.Group:
+        assert o.Shape.Volume>0
+        o.Shape.check(True)
+    for a,b in [(d.PlugBP1,d.Backplane),(d.PlugBP3,d.Backplane),
+                (d.PlugRC,d.RoboticsCarrier),(d.PlugSK,d.Socket)]:
+        headers=[q for q in b.Shape.Solids if abs(max(q.BoundBox.XLength,q.BoundBox.YLength)-33.06)<.01 and q.BoundBox.intersect(a.Shape.BoundBox)]
+        assert len(headers)==1 and a.Shape.distToShape(headers[0])[0]<.001,(a.Name,b.Name)
+    for i in range(4):
+        for prefix,a,b in [('ActuatorStrip',d.PlugBP3,d.PlugRC),('ControlStrip',d.PlugBP1,d.PlugSK)]:
+            s=d.getObject(prefix+str(i)).Shape
+            for end in (a,b):
+                assert s.distToShape(end.Shape)[0]<.001,(prefix,i,end.Name)
+    print('idc.FCStd links=2 collisions=0',file=log)
+with (out/'idc.log').open('w') as log:
+    try:run(log)
+    except BaseException:
+        traceback.print_exc(file=log)
+        log.flush()
+        os._exit(1)
+os._exit(0)
