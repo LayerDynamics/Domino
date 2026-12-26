@@ -20,4 +20,4 @@ Design input for the desk companion, maker platform and official hardware. Initi
 | [Traceability register](traceability.csv) | Requirement, class, verification target, procedure, evidence and status |
 | [Planning BOM](planning-bom.csv) | Parts by build, available stock and selection work |
 
-Use the [project overview](../../README.md) for the workshop inventory and original design notes. On revisions update the source documents first, then reconcile the register and regenerate the handbook. Preserve IDs and document substitutions. Record actual runs separately from this baseline.
+Use the [design notes](design-notes.md) for the workshop inventory and original design notes. On revisions update the source documents first, then reconcile the register and regenerate the handbook. Preserve IDs and document substitutions. Record actual runs separately from this baseline.

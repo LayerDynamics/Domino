@@ -11,7 +11,7 @@ Revision 0.1 · Planning baseline · No purchase or release authorization
 | Modular | Identify available ESP32 and Nano variants. Prototype command and reset independence. | Electrical levels and timing instruments confirmed | V16 and V22 traces with recorded limits |
 | Mechanical | Measure head envelope, print bezel and weigh moving assembly | Single-axis fixture review complete | Pose, current, temperature, noise and load measurements |
 
-The first command is “Domino, look at me” in quiet chat. Run the same request at each integration checkpoint. Escalate from simulated to unloaded, restrained and integrated hardware only with relevant risks controlled. Existing equipment and unknowns are tracked in the [workshop inventory](../../README.md#workshop-inventory).
+The first command is “Domino, look at me” in quiet chat. Run the same request at each integration checkpoint. Escalate from simulated to unloaded, restrained and integrated hardware only with relevant risks controlled. Existing equipment and unknowns are tracked in the [workshop inventory](design-notes.md#workshop-inventory).
 
 ## Review milestones
 
